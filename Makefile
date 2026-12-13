@@ -3,22 +3,41 @@ BUILD_DIR := build
 N64_INST ?= /opt/n64
 ARES ?= /Applications/ares.app
 
-# Source files
-sources := src/main.c 
+
+sources     := $(wildcard src/*.c)
+assets_glb  := $(wildcard assets/*.glb)
+assets_png  := $(shell find assets -name '*.png')
+assets_conv := $(assets_glb:assets/%.glb=filesystem/%.t3dm) \
+               $(assets_png:assets/%.png=filesystem/%.sprite)
+
+sprite_formats = i4 i8 ia4 ia8 ia16 ci4 ci8 rgba16 rgba32
 
 .PHONY: all run clean
-
 all: $(TARGET).z64
+
+$(foreach f,$(sprite_formats),$(eval filesystem/%_$(f).sprite: MKSPRITE_FLAGS = --format $(shell echo $(f) | tr a-z A-Z)))
+
+filesystem/%.sprite: assets/%.png
+	@mkdir -p $(dir $@)
+	$(N64_MKSPRITE) $(MKSPRITE_FLAGS) -o $(dir $@) "$<"
+
+filesystem/%.t3dm: assets/%.glb
+	@mkdir -p $(dir $@)
+	$(T3D_GLTF_TO_3D) "$<" $@
+	$(N64_BINDIR)/mkasset -c 1 -w 256 -o $(dir $@) $@
+
+$(BUILD_DIR)/$(TARGET).dfs: $(assets_conv) # Get all the stuff from assets/
+$(BUILD_DIR)/$(TARGET).elf: $(sources:%.c=$(BUILD_DIR)/%.o)
+$(TARGET).z64: $(BUILD_DIR)/$(TARGET).dfs
+-include $(wildcard $(BUILD_DIR)/src/*.d)
 
 include $(N64_INST)/include/n64.mk
 include $(N64_INST)/include/t3d.mk
 
 $(BUILD_DIR)/$(TARGET).elf: $(sources:%.c=$(BUILD_DIR)/%.o)
 
--include $(wildcard $(BUILD_DIR)/*.d $(BUILD_DIR)/src/*.d)
-
 N64_CFLAGS += -std=gnu2x -Wextra
-N64_ROM_TITLE := "grand-theft-fire-truck"
+N64_ROM_TITLE := "GTFiretruck"
 N64_ROM_EXPANSIONPAK := unused
 N64_ROM_SAVETYPE := eeprom4k
 
