@@ -31,5 +31,6 @@ Input input_read(void) {
           },
       .toggle_lights = pressed.c_left,
       .reset = pressed.start,
+      .spray = pad.btn.z,
   };
 }

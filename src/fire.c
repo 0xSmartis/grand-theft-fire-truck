@@ -69,7 +69,7 @@ void fires_update(float dt, float truck_x, float truck_z) {
     Fire* f = &fires[i];
     if (!f->active) continue;
     f->age += dt;
-    f->strength = fminf(1.0f, 0.1f + f->age / FIRE_GROW_TIME);
+    f->strength = fminf(1.0f, f->strength + dt / FIRE_GROW_TIME);
   }
 }
 
@@ -80,6 +80,32 @@ int fires_active_count(void) {
 }
 
 const Fire* fires_get(int index) { return &fires[index]; }
+
+int fires_nearest(float x, float z, float max_dist) {
+  int best = -1;
+  float best_sq = max_dist * max_dist;
+  for (int i = 0; i < FIRE_MAX; i++) {
+    if (!fires[i].active) continue;
+    float dx = fires[i].x - x, dz = fires[i].z - z;
+    float d_sq =
+        dx * dx +
+        dz * dz;  // already squared distance, no sqrtf needed to compare
+    if (d_sq < best_sq) {
+      best_sq = d_sq;
+      best = i;
+    }
+  }
+  return best;
+}
+
+bool fires_extinguish(int index, float amount) {
+  Fire* f = &fires[index];
+  if (!f->active) return false;
+  f->strength -= amount;
+  if (f->strength > 0.0f) return false;
+  *f = (Fire){0};  // fire out: clear the slot so a new fire can use it
+  return true;
+}
 
 // --- drawing
 

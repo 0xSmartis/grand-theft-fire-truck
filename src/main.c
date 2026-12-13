@@ -8,6 +8,7 @@
 #include "fire.h"
 #include "firetruck.h"
 #include "globals.h"
+#include "hydropump.h"
 #include "input.h"
 
 int main(void) {
@@ -48,6 +49,8 @@ int main(void) {
 
   firetruck_init();
   fires_init();
+  water_init();
+
   Camera cam;
   camera_init(&cam);
 
@@ -88,6 +91,7 @@ int main(void) {
     while (accumulator >= TRUCK_STEP_SECONDS) {
       truck_step(&truck, in.truck);
       fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
+      water_update(&truck, in.spray, TRUCK_STEP_SECONDS);
       accumulator -= TRUCK_STEP_SECONDS;
     }
 
@@ -114,6 +118,7 @@ int main(void) {
 
     firetruck_draw(&truck, time, lights);
     fires_draw(cam.yaw, time);
+    water_draw(time);
 
     rdpq_detach_show();
   }

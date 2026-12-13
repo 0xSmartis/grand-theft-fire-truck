@@ -1,4 +1,5 @@
 #pragma once
+#include <stdbool.h>
 
 #define FIRE_MAX 8
 
@@ -17,3 +18,8 @@ void fires_draw(float camera_yaw, float time);
 
 int fires_active_count(void);
 const Fire* fires_get(int index);  // 0 .. FIRE_MAX-1, check ->active
+
+int fires_nearest(float x, float z,
+                  float max_dist);  // index of the closest active fire, or -1
+bool fires_extinguish(int index,
+                      float amount);  // lowers strength; true if it went out

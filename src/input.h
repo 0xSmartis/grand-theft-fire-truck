@@ -6,6 +6,7 @@
 
 typedef struct {
   TruckInput truck;
+  bool spray;  // hold
   bool toggle_lights;
   bool reset;
 } Input;
