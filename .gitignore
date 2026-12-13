@@ -7,3 +7,4 @@ filesystem/*.t3ds
 __pycache__/
 *.z64
 *.eeprom
+filesystem/
