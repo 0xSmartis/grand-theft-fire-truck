@@ -1,13 +1,118 @@
 #include <libdragon.h>
+#include <math.h>
+#include <t3d/t3d.h>
+#include <t3d/t3dmath.h>
+#include <t3d/t3dmodel.h>
+
+#include "camera.h"
+#include "firetruck.h"
+#include "globals.h"
+#include "input.h"
 
 int main(void) {
+  // --- Debug stuff
+
   debug_init_isviewer();
   debug_init_usblog();
-  joypad_init();
-  display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE,
+
+  // --- System stuff
+
+  dfs_init(DFS_DEFAULT_LOCATION);
+
+  // For now keep LZ4 as compression.
+  asset_init_compression(1);
+  // if the rom size really exceeds check 2 or 3
+  // asset_init_compression(2);
+
+  input_init();
+  display_init(RESOLUTION_320x240, DEPTH_16_BPP, FB_COUNT, GAMMA_NONE,
                FILTERS_RESAMPLE);
   display_set_fps_limit(30);
   rdpq_init();
+  t3d_init((T3DInitParams){0});
+
+  // --- Testing ground
+
+  T3DModel* ground = t3d_model_load("rom:/ground.t3dm");
+  rspq_block_begin();
+  t3d_model_draw(ground);
+  rspq_block_t* groundBlock = rspq_block_end();
+
+  T3DMat4FP* groundMat = malloc_uncached(sizeof(T3DMat4FP));
+  const float s = 1.0f / VERTEX_SCALE;
+  t3d_mat4fp_from_srt_euler(groundMat, (float[3]){s, s, s}, (float[3]){0, 0, 0},
+                            (float[3]){0, 0, 0});
+
+  // --- Truck and Camera
+
+  firetruck_init();
+  Camera cam;
+  camera_init(&cam);
+
+  Truck truck;
+  truck_reset(&truck);
+
+  bool lights = true;
+  bool snap =
+      true;  // jump the camera into place on the first frame and after a reset
+  float accumulator = 0.0f;
+  float time = 0.0f;  // drives the beacon flip of the firetruck
+  uint32_t previous = TICKS_READ();
+
+  // --- Game play loop
+
+  for (;;) {
+    
+    // --- Time
+
+    uint32_t now = TICKS_READ();
+    float elapsed =
+        fminf(0.10f, (float)TICKS_DISTANCE(previous, now) / TICKS_PER_SECOND);
+    previous = now;
+    time += elapsed;
+
+    // --- Input (1x frame)
+
+    Input in = input_read();
+    if (in.toggle_lights) lights = !lights;
+    if (in.reset) {
+      truck_reset(&truck);
+      snap = true;
+    }
+
+    // --- Physics
+
+    accumulator += elapsed;
+    while (accumulator >= TRUCK_STEP_SECONDS) {
+      truck_step(&truck, in.truck);
+      accumulator -= TRUCK_STEP_SECONDS;
+    }
+
+    // --- Camera
+
+    camera_follow(&cam, truck.x, truck.z, truck.yaw, elapsed, snap);
+    snap = false;
+
+    // --- Draw
+
+    rdpq_attach(display_get(), display_get_zbuf());
+    t3d_frame_start();
+    camera_attach(&cam);
+
+    t3d_screen_clear_color(RGBA32(143, 191, 207, 255));
+    t3d_screen_clear_depth();
+    t3d_light_set_ambient((uint8_t[4]){255, 255, 255, 255});
+    t3d_light_set_count(0);
+    rdpq_set_prim_color(RGBA32(255, 255, 255, 255));
+
+    t3d_matrix_push(groundMat);
+    rspq_block_run(groundBlock);
+    t3d_matrix_pop(1);
+
+    firetruck_draw(&truck, time, lights);
+
+    rdpq_detach_show();
+  }
 
   return 0;
 }
