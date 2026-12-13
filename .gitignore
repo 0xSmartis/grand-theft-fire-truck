@@ -1,0 +1,9 @@
+build/*
+!build/.gitkeep
+filesystem/*.t3dm
+filesystem/*.t3ds
+*.blend1
+.DS_Store
+__pycache__/
+*.z64
+*.eeprom
