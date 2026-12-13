@@ -2,6 +2,8 @@ TARGET := grand-theft-fire-truck
 BUILD_DIR := build
 N64_INST ?= /opt/n64
 ARES ?= /Applications/ares.app
+SC64DEPLOYER ?= sc64deployer
+TV ?= pal
 
 
 sources     := $(wildcard src/*.c)
@@ -12,7 +14,7 @@ assets_conv := $(assets_glb:assets/%.glb=filesystem/%.t3dm) \
 
 sprite_formats = i4 i8 ia4 ia8 ia16 ci4 ci8 rgba16 rgba32
 
-.PHONY: all run clean
+.PHONY: all run clean deploy debug
 all: $(TARGET).z64
 
 $(foreach f,$(sprite_formats),$(eval filesystem/%_$(f).sprite: MKSPRITE_FLAGS = --format $(shell echo $(f) | tr a-z A-Z)))
@@ -46,3 +48,13 @@ run: $(TARGET).z64
 
 clean:
 	rm -rf $(BUILD_DIR) filesystem $(TARGET).z64
+
+deploy: $(TARGET).z64
+	@if $(SC64DEPLOYER) info >/dev/null 2>&1; then \
+		$(SC64DEPLOYER) upload $(if $(TV),--tv $(TV)) $<; \
+	else \
+		echo "    [DEPLOY] no SC64 found, skipped"; \
+	fi
+
+debug: deploy
+	$(SC64DEPLOYER) debug
