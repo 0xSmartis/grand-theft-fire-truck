@@ -5,6 +5,7 @@
 #include <t3d/t3dmodel.h>
 
 #include "camera.h"
+#include "fire.h"
 #include "firetruck.h"
 #include "globals.h"
 #include "input.h"
@@ -46,6 +47,7 @@ int main(void) {
   // --- Truck and Camera
 
   firetruck_init();
+  fires_init();
   Camera cam;
   camera_init(&cam);
 
@@ -62,7 +64,6 @@ int main(void) {
   // --- Game play loop
 
   for (;;) {
-    
     // --- Time
 
     uint32_t now = TICKS_READ();
@@ -77,6 +78,7 @@ int main(void) {
     if (in.toggle_lights) lights = !lights;
     if (in.reset) {
       truck_reset(&truck);
+      fires_reset();
       snap = true;
     }
 
@@ -85,6 +87,7 @@ int main(void) {
     accumulator += elapsed;
     while (accumulator >= TRUCK_STEP_SECONDS) {
       truck_step(&truck, in.truck);
+      fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
       accumulator -= TRUCK_STEP_SECONDS;
     }
 
@@ -110,6 +113,7 @@ int main(void) {
     t3d_matrix_pop(1);
 
     firetruck_draw(&truck, time, lights);
+    fires_draw(cam.yaw, time);
 
     rdpq_detach_show();
   }
