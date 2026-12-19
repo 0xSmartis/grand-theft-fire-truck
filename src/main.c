@@ -118,7 +118,7 @@ int main(void) {
     rspq_block_run(groundBlock);
     t3d_matrix_pop(1);
 
-    cars_draw();
+    cars_draw(time);
     firetruck_draw(&truck, time, lights);
     fires_draw(cam.yaw, time);
     water_draw(time);

@@ -13,6 +13,6 @@ typedef struct {
 void cars_init(void);
 void cars_reset(void);
 void cars_update(float dt);
-void cars_draw(void);
+void cars_draw(float time);
 
 const Car* cars_get(int index);

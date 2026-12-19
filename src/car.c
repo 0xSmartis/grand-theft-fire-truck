@@ -7,6 +7,7 @@
 #include <t3d/t3dmath.h>
 #include <t3d/t3dmodel.h>
 
+#include "beacon.h"
 #include "globals.h"
 #include "waypoints.h"  // generated from ground.glb
 
@@ -32,8 +33,9 @@ static const color_t paints[] = {
 static const color_t police_paint = {0x20, 0x24, 0x2D, 0xFF};
 
 static Car cars[CAR_COUNT];
-static rspq_block_t* car_block;       // body + wheels
-static rspq_block_t* markings_block;  // police car
+static rspq_block_t* car_block;  // body + wheels
+static rspq_block_t* police_block;
+static Beacon beacon;
 static T3DMat4FP* matrices;
 static unsigned frame_idx;
 
@@ -91,13 +93,18 @@ static bool is_car_part(void* ud, const T3DObject* obj) {
          strcmp(obj->name, "Police_Markings") != 0;
 }
 
-static bool is_marking(void* ud, const T3DObject* obj) {
-  (void)ud;
-  return strcmp(obj->name, "Police_Markings") == 0;
+// static bool is_marking(void* ud, const T3DObject* obj) {
+//   (void)ud;
+//   return strcmp(obj->name, "Police_Markings") == 0;
+// }
+
+static bool is_police_part(void* ud, const T3DObject* obj) {
+  return !is_car_part(ud, obj);
 }
 
 void cars_init(void) {
   T3DModel* model = t3d_model_load("rom:/cars.t3dm");
+  beacon_load(&beacon, "rom:/cars/car");
   T3DModelIter it = t3d_model_iter_create(model, T3D_CHUNK_TYPE_MATERIAL);
   while (t3d_model_iter_next(&it)) {
     if (strncmp(it.material->name, "police_", 7) != 0)
@@ -109,14 +116,17 @@ void cars_init(void) {
   car_block = rspq_block_end();
 
   rspq_block_begin();
-  t3d_model_draw_custom(model, (T3DModelDrawConf){.filterCb = is_marking});
-  markings_block = rspq_block_end();
+  t3d_model_draw_custom(model,
+                        (T3DModelDrawConf){.userData = &beacon,
+                                           .filterCb = is_police_part,
+                                           .dynTextureCb = beacon_tex_cb});
+  police_block = rspq_block_end();
 
   matrices = malloc_uncached(sizeof(T3DMat4FP) * CAR_COUNT * FB_COUNT);
   cars_reset();
 }
 
-void cars_draw(void) {
+void cars_draw(float time) {
   T3DMat4FP* frame = &matrices[frame_idx * CAR_COUNT];
   frame_idx = (frame_idx + 1) % FB_COUNT;
 
@@ -130,7 +140,10 @@ void cars_draw(void) {
     rdpq_set_prim_color(c->police ? police_paint : paints[c->paint]);
     t3d_matrix_push(&frame[i]);
     rspq_block_run(car_block);
-    if (c->police) rspq_block_run(markings_block);
+    if (c->police) {
+      beacon_show(&beacon, time, true);
+      rspq_block_run(police_block);
+    }
     t3d_matrix_pop(1);
   }
 }
