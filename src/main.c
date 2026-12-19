@@ -5,6 +5,7 @@
 #include <t3d/t3dmodel.h>
 
 #include "camera.h"
+#include "car.h"
 #include "fire.h"
 #include "firetruck.h"
 #include "globals.h"
@@ -45,11 +46,10 @@ int main(void) {
   t3d_mat4fp_from_srt_euler(groundMat, (float[3]){s, s, s}, (float[3]){0, 0, 0},
                             (float[3]){0, 0, 0});
 
-  // --- Truck and Camera
-
   firetruck_init();
   fires_init();
   water_init();
+  cars_init();
 
   Camera cam;
   camera_init(&cam);
@@ -82,6 +82,7 @@ int main(void) {
     if (in.reset) {
       truck_reset(&truck);
       fires_reset();
+      cars_reset();
       snap = true;
     }
 
@@ -90,6 +91,7 @@ int main(void) {
     accumulator += elapsed;
     while (accumulator >= TRUCK_STEP_SECONDS) {
       truck_step(&truck, in.truck);
+      cars_update(TRUCK_STEP_SECONDS);
       fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
       water_update(&truck, in.spray, TRUCK_STEP_SECONDS);
       accumulator -= TRUCK_STEP_SECONDS;
@@ -116,6 +118,7 @@ int main(void) {
     rspq_block_run(groundBlock);
     t3d_matrix_pop(1);
 
+    cars_draw();
     firetruck_draw(&truck, time, lights);
     fires_draw(cam.yaw, time);
     water_draw(time);

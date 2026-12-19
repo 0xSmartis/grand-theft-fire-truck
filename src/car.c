@@ -1,0 +1,136 @@
+#include "car.h"
+
+#include <libdragon.h>
+#include <math.h>
+#include <string.h>
+#include <t3d/t3d.h>
+#include <t3d/t3dmath.h>
+#include <t3d/t3dmodel.h>
+
+#include "globals.h"
+#include "waypoints.h"  // generated from ground.glb
+
+// --- Settings
+
+#define CAR_SCALE 2.0f
+#define CAR_SPEED 9.0f
+#define CAR_TURN_RATE 2.0f  // turning circle = speed / rate = 4.5 m
+// must be bigger than the turning circle, or a car can orbit a waypoint forever
+#define CAR_REACH 5.0f
+
+// --- Colors
+
+static const color_t paints[] = {
+    {0xC8, 0x28, 0x20, 0xFF},  // red
+    {0x28, 0x60, 0xC8, 0xFF},  // blue
+    {0xE8, 0xB0, 0x20, 0xFF},  // yellow
+    {0xE8, 0xE8, 0xE0, 0xFF},  // white
+    {0x30, 0x88, 0x48, 0xFF},  // green
+};
+#define PAINT_COUNT (int)(sizeof paints / sizeof paints[0])
+
+static const color_t police_paint = {0x20, 0x24, 0x2D, 0xFF};
+
+static Car cars[CAR_COUNT];
+static rspq_block_t* car_block;       // body + wheels
+static rspq_block_t* markings_block;  // police car
+static T3DMat4FP* matrices;
+static unsigned frame_idx;
+
+// --- Logic
+
+static float clampf(float v, float lo, float hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+// the yaw that looks from the car to its target waypoint
+static float yaw_to_target(const Car* c) {
+  return atan2f(waypoints[c->target].x - c->x, waypoints[c->target].z - c->z);
+}
+
+void cars_reset(void) {
+  for (int i = 0; i < CAR_COUNT; i++) {
+    Car* c = &cars[i];
+    *c = (Car){
+        .x = waypoints[i].x,
+        .z = waypoints[i].z,
+        .target = (i + 1) % WAYPOINT_COUNT,
+        .paint = i % PAINT_COUNT,
+        .police = i == CAR_COUNT - 1,  // the last one is the police car
+    };
+    c->yaw = yaw_to_target(c);
+  }
+}
+
+void cars_update(float dt) {
+  for (int i = 0; i < CAR_COUNT; i++) {
+    Car* c = &cars[i];
+
+    float dx = waypoints[c->target].x - c->x;
+    float dz = waypoints[c->target].z - c->z;
+    if (dx * dx + dz * dz < CAR_REACH * CAR_REACH)
+      c->target = (c->target + 1) % WAYPOINT_COUNT;
+
+    // steer towards it in little steps so corners become curves
+    float turn = remainderf(yaw_to_target(c) - c->yaw, TAU);
+    float max_turn = CAR_TURN_RATE * dt;
+    c->yaw = remainderf(c->yaw + clampf(turn, -max_turn, max_turn), TAU);
+
+    c->x += sinf(c->yaw) * CAR_SPEED * dt;
+    c->z += cosf(c->yaw) * CAR_SPEED * dt;
+  }
+}
+
+const Car* cars_get(int index) { return &cars[index]; }
+
+// --- Rendering
+
+static bool is_car_part(void* ud, const T3DObject* obj) {
+  (void)ud;
+  return strcmp(obj->name, "Bluelight") != 0 &&
+         strcmp(obj->name, "Police_Markings") != 0;
+}
+
+static bool is_marking(void* ud, const T3DObject* obj) {
+  (void)ud;
+  return strcmp(obj->name, "Police_Markings") == 0;
+}
+
+void cars_init(void) {
+  T3DModel* model = t3d_model_load("rom:/cars.t3dm");
+  T3DModelIter it = t3d_model_iter_create(model, T3D_CHUNK_TYPE_MATERIAL);
+  while (t3d_model_iter_next(&it)) {
+    if (strncmp(it.material->name, "police_", 7) != 0)
+      it.material->setColorFlags &= ~0b001;  // bit 0 = primitive color
+  }
+
+  rspq_block_begin();
+  t3d_model_draw_custom(model, (T3DModelDrawConf){.filterCb = is_car_part});
+  car_block = rspq_block_end();
+
+  rspq_block_begin();
+  t3d_model_draw_custom(model, (T3DModelDrawConf){.filterCb = is_marking});
+  markings_block = rspq_block_end();
+
+  matrices = malloc_uncached(sizeof(T3DMat4FP) * CAR_COUNT * FB_COUNT);
+  cars_reset();
+}
+
+void cars_draw(void) {
+  T3DMat4FP* frame = &matrices[frame_idx * CAR_COUNT];
+  frame_idx = (frame_idx + 1) % FB_COUNT;
+
+  const float s = CAR_SCALE * MODEL_SCALE;
+  for (int i = 0; i < CAR_COUNT; i++) {
+    const Car* c = &cars[i];
+    t3d_mat4fp_from_srt_euler(&frame[i], (float[3]){s, s, s},
+                              (float[3]){0, -c->yaw, 0},
+                              (float[3]){c->x, 0.1f, c->z});
+
+    rdpq_set_prim_color(c->police ? police_paint : paints[c->paint]);
+    t3d_matrix_push(&frame[i]);
+    rspq_block_run(car_block);
+    if (c->police) rspq_block_run(markings_block);
+    t3d_matrix_pop(1);
+  }
+}
