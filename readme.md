@@ -4,7 +4,7 @@ My Entry for the [N64DevJam 2026](https://64.moria.wtf/jam/2026/info/).
 
 ## AI disclosure
 
-- Used AI for code reviews and explaining stuff
+- Used coding AI for code reviews, comments and explaining stuff
 - No generative AI for Assets was used (all assets look crappy because of my Blender skills)
 
 ## Software used
