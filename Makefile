@@ -54,6 +54,7 @@ run: $(TARGET).z64
 
 clean:
 	rm -rf $(BUILD_DIR) filesystem $(TARGET).z64
+	rm -f src/waypoints.h
 
 deploy: $(TARGET).z64
 	@if $(SC64DEPLOYER) info >/dev/null 2>&1; then \
