@@ -2,6 +2,11 @@
 
 My Entry for the [N64DevJam 2026](https://64.moria.wtf/jam/2026/info/).
 
+## AI disclosure
+
+- Used AI for code reviews and explaining stuff
+- No generative AI for Assets was used (all assets look crappy because of my Blender skills)
+
 ## Software used
 
 - Blender (3D models)
@@ -11,3 +16,4 @@ My Entry for the [N64DevJam 2026](https://64.moria.wtf/jam/2026/info/).
 ## Credits
 
 - Firetruck model and textures by me
+- Cars + Police Car models and textures also by me
