@@ -9,7 +9,8 @@
 
 #include "beacon.h"
 #include "globals.h"
-#include "waypoints.h"  // generated from ground.glb
+#include "mathf.h"
+#include "waypoints.h"
 
 // --- Settings
 
@@ -40,10 +41,6 @@ static T3DMat4FP* matrices;
 static unsigned frame_idx;
 
 // --- Logic
-
-static float clampf(float v, float lo, float hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
 
 // the yaw that looks from the car to its target waypoint
 static float yaw_to_target(const Car* c) {

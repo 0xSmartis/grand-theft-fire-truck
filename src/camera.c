@@ -5,6 +5,7 @@
 #include <t3d/t3dmath.h>
 
 #include "globals.h"
+#include "mathf.h"
 
 void camera_init(Camera* c) {
   *c = (Camera){0};

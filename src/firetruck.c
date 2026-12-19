@@ -9,6 +9,7 @@
 
 #include "beacon.h"
 #include "globals.h"
+#include "mathf.h"
 
 #define TRUCK_SCALE 2.0f
 
@@ -16,11 +17,6 @@ static rspq_block_t* block;
 static T3DMat4FP* matrices;  // one per framebuffer
 static unsigned frameIdx;
 static Beacon beacon;
-
-// todo: move to something like mathf.c
-static float clampf(float v, float lo, float hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
 
 // --- Physics
 

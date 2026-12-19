@@ -7,6 +7,7 @@
 #include <t3d/t3dmath.h>
 
 #include "globals.h"
+#include "mathf.h"
 
 // --- Tuning
 
@@ -34,10 +35,6 @@ static T3DMat4FP* world_matrix;
 static unsigned frame_idx;
 
 // --- logic
-
-static float randf(float lo, float hi) {
-  return lo + (hi - lo) * ((float)rand() / (float)RAND_MAX);
-}
 
 void fires_reset(void) {
   memset(fires, 0, sizeof fires);
