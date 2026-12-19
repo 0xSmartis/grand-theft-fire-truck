@@ -20,6 +20,13 @@
 // must be bigger than the turning circle, or a car can orbit a waypoint forever
 #define CAR_REACH 5.0f
 
+#define TRUCK_RADIUS 1.1f
+#define TRUCK_SPACING 1.9f
+#define CAR_RADIUS 1.05f
+#define CAR_SPACING 1.6f
+#define CRASH_STOP 1.0f
+#define CRASH_DRAG 2.0f
+
 // --- Colors
 
 static const color_t paints[] = {
@@ -64,6 +71,10 @@ void cars_reset(void) {
 void cars_update(float dt) {
   for (int i = 0; i < CAR_COUNT; i++) {
     Car* c = &cars[i];
+    if (c->stopped > 0.0f) {
+      c->stopped -= dt;
+      continue;
+    }
 
     float dx = waypoints[c->target].x - c->x;
     float dz = waypoints[c->target].z - c->z;
@@ -77,6 +88,45 @@ void cars_update(float dt) {
 
     c->x += sinf(c->yaw) * CAR_SPEED * dt;
     c->z += cosf(c->yaw) * CAR_SPEED * dt;
+  }
+}
+
+static bool push_car(Car* c, const Truck* t, float* hit_x, float* hit_z) {
+  const float reach = TRUCK_RADIUS + CAR_RADIUS;
+  float truck_sin = sinf(t->yaw), truck_cos = cosf(t->yaw);
+  float car_sin = sinf(c->yaw), car_cos = cosf(c->yaw);
+  bool hit = false;
+
+  for (int i = -1; i <= 1; i++) {
+    for (int j = -1; j <= 1; j++) {
+      // from the truck's circle to the car's circle
+      float dx = (c->x + car_sin * CAR_SPACING * j) -
+                 (t->x + truck_sin * TRUCK_SPACING * i);
+      float dz = (c->z + car_cos * CAR_SPACING * j) -
+                 (t->z + truck_cos * TRUCK_SPACING * i);
+      float dist = sqrtf(dx * dx + dz * dz);
+      if (dist >= reach || dist < 0.001f) continue;
+
+      *hit_x = dx / dist;
+      *hit_z = dz / dist;
+      c->x += *hit_x * (reach - dist);
+      c->z += *hit_z * (reach - dist);
+      hit = true;
+    }
+  }
+  return hit;
+}
+
+void cars_collide(Truck* truck, float dt) {
+  for (int i = 0; i < CAR_COUNT; i++) {
+    float hit_x, hit_z;
+    if (!push_car(&cars[i], truck, &hit_x, &hit_z)) continue;
+    cars[i].stopped = CRASH_STOP;
+
+    // only slow down when the truck drives towards the car
+    float towards = sinf(truck->yaw) * hit_x + cosf(truck->yaw) * hit_z;
+    if (towards * truck->speed > 0.0f)
+      truck->speed -= truck->speed * CRASH_DRAG * dt;
   }
 }
 

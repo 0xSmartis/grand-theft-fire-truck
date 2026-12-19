@@ -92,6 +92,7 @@ int main(void) {
     while (accumulator >= TRUCK_STEP_SECONDS) {
       truck_step(&truck, in.truck);
       cars_update(TRUCK_STEP_SECONDS);
+      cars_collide(&truck, TRUCK_STEP_SECONDS);
       fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
       water_update(&truck, in.spray, TRUCK_STEP_SECONDS);
       accumulator -= TRUCK_STEP_SECONDS;
