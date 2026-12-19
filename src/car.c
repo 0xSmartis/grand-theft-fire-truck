@@ -26,6 +26,7 @@
 #define CAR_SPACING 1.6f
 #define CRASH_STOP 1.0f
 #define CRASH_DRAG 2.0f
+#define CRASH_FRONT 0.7f
 
 // --- Colors
 
@@ -91,36 +92,70 @@ void cars_update(float dt) {
   }
 }
 
-static bool push_car(Car* c, const Truck* t, float* hit_x, float* hit_z) {
-  const float reach = TRUCK_RADIUS + CAR_RADIUS;
-  float truck_sin = sinf(t->yaw), truck_cos = cosf(t->yaw);
+// anything a car can bump into: a row of three circles
+typedef struct {
+  float x, z, yaw, radius, spacing;
+} Body;
+
+static Body car_body(const Car* c) {
+  return (Body){c->x, c->z, c->yaw, CAR_RADIUS, CAR_SPACING};
+}
+
+// pushes the car out of the other body, returns true if they touched
+// share: 1 = all the way, 0.5 = half, the other one has to do the rest
+static bool push_car(Car* c, Body o, float share, float* hit_x, float* hit_z) {
+  const float reach = o.radius + CAR_RADIUS;
+  float other_sin = sinf(o.yaw), other_cos = cosf(o.yaw);
   float car_sin = sinf(c->yaw), car_cos = cosf(c->yaw);
   bool hit = false;
 
   for (int i = -1; i <= 1; i++) {
     for (int j = -1; j <= 1; j++) {
-      // from the truck's circle to the car's circle
+      // from the other one's circle to the car's circle
       float dx = (c->x + car_sin * CAR_SPACING * j) -
-                 (t->x + truck_sin * TRUCK_SPACING * i);
+                 (o.x + other_sin * o.spacing * i);
       float dz = (c->z + car_cos * CAR_SPACING * j) -
-                 (t->z + truck_cos * TRUCK_SPACING * i);
+                 (o.z + other_cos * o.spacing * i);
       float dist = sqrtf(dx * dx + dz * dz);
       if (dist >= reach || dist < 0.001f) continue;
 
       *hit_x = dx / dist;
       *hit_z = dz / dist;
-      c->x += *hit_x * (reach - dist);
-      c->z += *hit_z * (reach - dist);
+      c->x += *hit_x * (reach - dist) * share;
+      c->z += *hit_z * (reach - dist) * share;
       hit = true;
     }
   }
   return hit;
 }
 
-void cars_collide(Truck* truck, float dt) {
+static float facing(const Car* c, float x, float z) {
+  return sinf(c->yaw) * x + cosf(c->yaw) * z;
+}
+
+static void collide_with_cars(void) {
+  for (int i = 0; i < CAR_COUNT; i++) {
+    for (int j = i + 1; j < CAR_COUNT; j++) {
+      Car *a = &cars[i], *b = &cars[j];
+      float hit_x, hit_z;  // points from a to b
+      if (!push_car(b, car_body(a), 0.5f, &hit_x, &hit_z)) continue;
+
+      // the one that hits with its front waits, scraping sides only pushes
+      if (facing(a, hit_x, hit_z) > CRASH_FRONT)
+        a->stopped = CRASH_STOP;
+      else if (facing(b, -hit_x, -hit_z) > CRASH_FRONT)
+        b->stopped = CRASH_STOP;
+
+      push_car(a, car_body(b), 1.0f, &hit_x, &hit_z);
+    }
+  }
+}
+
+static void collide_with_truck(Truck* truck, float dt) {
+  Body body = {truck->x, truck->z, truck->yaw, TRUCK_RADIUS, TRUCK_SPACING};
   for (int i = 0; i < CAR_COUNT; i++) {
     float hit_x, hit_z;
-    if (!push_car(&cars[i], truck, &hit_x, &hit_z)) continue;
+    if (!push_car(&cars[i], body, 1.0f, &hit_x, &hit_z)) continue;
     cars[i].stopped = CRASH_STOP;
 
     // only slow down when the truck drives towards the car
@@ -128,6 +163,11 @@ void cars_collide(Truck* truck, float dt) {
     if (towards * truck->speed > 0.0f)
       truck->speed -= truck->speed * CRASH_DRAG * dt;
   }
+}
+
+void cars_collide(Truck* truck, float dt) {
+  collide_with_cars();
+  collide_with_truck(truck, dt);
 }
 
 const Car* cars_get(int index) { return &cars[index]; }
