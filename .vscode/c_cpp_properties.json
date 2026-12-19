@@ -8,7 +8,8 @@
                 "~/Developer/N64/libdragon/include",
                 "~/Developer/N64/tiny3d/src",
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/include/**"
+                "${workspaceFolder}/include/**",
+                "${workspaceFolder}/build",
             ],
             "defines": [],
             "compilerPath": "/usr/bin/clang",
