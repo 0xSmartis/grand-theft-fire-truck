@@ -1,21 +1,28 @@
 {
     "configurations": [
         {
-            "name": "Mac",
+            "name": "N64",
             "includePath": [
-                "${default}",
-                "/opt/n64/include",
-                "~/Developer/N64/libdragon/include",
-                "~/Developer/N64/tiny3d/src",
-                "${workspaceFolder}/include",
-                "${workspaceFolder}/include/**",
+                "${workspaceFolder}/src",
                 "${workspaceFolder}/build",
+                "/opt/n64/mips64-elf/include/**",
+                "/opt/n64/mips64-elf/include"
             ],
-            "defines": [],
-            "compilerPath": "/usr/bin/clang",
-            "cStandard": "c17",
-            "cppStandard": "c++14",
-            "intelliSenseMode": "macos-clang-arm64"
+            "forcedInclude": [
+                "/opt/n64/mips64-elf/include/ktls.h"
+            ],
+            "defines": [
+                "N64",
+                "LIBDRAGON_PREVIEW=2"
+            ],
+            "compilerPath": "/opt/n64/bin/mips64-elf-gcc",
+            "compilerArgs": [
+                "-march=vr4300",
+                "-mabi=o64"
+            ],
+            "cStandard": "gnu23",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "linux-gcc-arm"
         }
     ],
     "version": 4
