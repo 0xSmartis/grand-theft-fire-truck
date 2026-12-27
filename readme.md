@@ -10,7 +10,7 @@ My Entry for the [N64DevJam 2026](https://64.moria.wtf/jam/2026/info/).
 ## Software used
 
 - Blender (3D models)
-- Aseprite (Textures)
+- Aseprite, PixiEditor (Textures)
 - VSCode (Coding)
 
 ## Credits
