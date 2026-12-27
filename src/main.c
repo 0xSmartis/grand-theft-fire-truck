@@ -9,6 +9,7 @@
 #include "fire.h"
 #include "firetruck.h"
 #include "globals.h"
+#include "hud.h"
 #include "hydropump.h"
 #include "input.h"
 #include "roadblock.h"
@@ -54,6 +55,7 @@ int main(void) {
   water_init();
   cars_init();
   roadblocks_init();
+  hud_init();
 
   title_run();
 
@@ -78,6 +80,7 @@ int main(void) {
     Input in = input_read();
     if (in.toggle_lights) lights = !lights;
     if (in.start) {
+      time = 0.0f;
       truck_reset(&truck);
       fires_reset();
       cars_reset();
@@ -124,6 +127,7 @@ int main(void) {
     cannon_draw();
     fires_draw(cam.yaw, time);
     water_draw(time);
+    hud_draw(time);
 
     rdpq_detach_show();
   }
