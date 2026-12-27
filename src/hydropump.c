@@ -4,9 +4,11 @@
 #include <math.h>
 #include <t3d/t3d.h>
 #include <t3d/t3dmath.h>
+#include <t3d/t3dmodel.h>
 
 #include "fire.h"
 #include "globals.h"
+#include "mathf.h"
 
 // --- Settings
 
@@ -14,10 +16,17 @@
 #define WATER_RANGE 14.0f
 // strength  per second
 #define WATER_POWER 0.6f
-// height of the cannon tip (firetruck is drawn 2x)
-#define WATER_MUZZLE_Y 2.7f
-// cannon position along the truck (+= towards the front)
-#define WATER_MUZZLE_FWD 0.0f
+// must match TRUCK_SCALE
+#define CANNON_SCALE 2.0f
+// where the cannon sits on the truck
+#define CANNON_Y 2.72f
+#define CANNON_FWD -1.04f
+// from the cannon's pivot to its tip
+#define MUZZLE_Y 0.71f
+#define MUZZLE_FWD 2.05f
+#define CANNON_TURN_RATE 5.0f
+// otherwise the water would leave the barrel sideways
+#define CANNON_AIMED 0.15f
 // where the stream hits the flame
 #define WATER_IMPACT_Y 0.6f
 // how much the stream bends upwards (peak lift = ARC / 4 m)
@@ -32,6 +41,12 @@ typedef struct {
   float x, y, z;
 } Point;
 
+static Point cannon;
+static float cannon_yaw;
+static rspq_block_t* cannon_block;
+static T3DMat4FP* cannon_matrices;
+static unsigned cannon_frame;
+
 static bool spraying;
 static Point start, end;
 static T3DVertPacked* vert_buffers;
@@ -44,15 +59,21 @@ static int vert_count;
 
 void water_update(const Truck* truck, bool spray, float dt) {
   spraying = false;
-  start =
-      (Point){truck->x + sinf(truck->yaw) * WATER_MUZZLE_FWD, WATER_MUZZLE_Y,
-              truck->z + cosf(truck->yaw) * WATER_MUZZLE_FWD};
-  if (!spray) return;
+  cannon = (Point){truck->x + sinf(truck->yaw) * CANNON_FWD, CANNON_Y,
+                   truck->z + cosf(truck->yaw) * CANNON_FWD};
 
-  int target = fires_nearest(start.x, start.z, WATER_RANGE);
-  if (target < 0) return;  // nothing in range
+  int target = fires_nearest(cannon.x, cannon.z, WATER_RANGE);
+  const Fire* f = target < 0 ? NULL : fires_get(target);
 
-  const Fire* f = fires_get(target);
+  float aim = f ? atan2f(f->x - cannon.x, f->z - cannon.z) : truck->yaw;
+  float turn = remainderf(aim - cannon_yaw, TAU);
+  float max_turn = CANNON_TURN_RATE * dt;
+  cannon_yaw = remainderf(cannon_yaw + clampf(turn, -max_turn, max_turn), TAU);
+
+  if (!spray || !f || fabsf(turn) > CANNON_AIMED) return;
+
+  start = (Point){cannon.x + sinf(cannon_yaw) * MUZZLE_FWD, cannon.y + MUZZLE_Y,
+                  cannon.z + cosf(cannon_yaw) * MUZZLE_FWD};
   end = (Point){f->x, f->y + WATER_IMPACT_Y, f->z};
   spraying = true;
   fires_extinguish(target, WATER_POWER * dt);
@@ -78,6 +99,11 @@ static void triangle(Point a, Point b, Point c, uint32_t bottom, uint32_t top) {
 }
 
 void water_init(void) {
+  T3DModel* model = t3d_model_load("rom:/watercannon.t3dm");
+  rspq_block_begin();
+  t3d_model_draw(model);
+  cannon_block = rspq_block_end();
+  cannon_matrices = malloc_uncached(sizeof(T3DMat4FP) * FB_COUNT);
   vert_buffers =
       malloc_uncached(sizeof(T3DVertPacked) * (WATER_VERTS / 2) * FB_COUNT);
   world_matrix = malloc_uncached(sizeof(T3DMat4FP));
@@ -85,6 +111,20 @@ void water_init(void) {
   t3d_mat4fp_from_srt_euler(world_matrix,
                             (float[3]){MODEL_SCALE, MODEL_SCALE, MODEL_SCALE},
                             (float[3]){0, 0, 0}, (float[3]){0, 0, 0});
+}
+
+void cannon_draw(void) {
+  T3DMat4FP* m = &cannon_matrices[cannon_frame];
+  cannon_frame = (cannon_frame + 1) % FB_COUNT;
+
+  const float s = CANNON_SCALE * MODEL_SCALE;
+  // -yaw for the same reason as in firetruck_draw
+  t3d_mat4fp_from_srt_euler(m, (float[3]){s, s, s},
+                            (float[3]){0, -cannon_yaw, 0},
+                            (float[3]){cannon.x, cannon.y, cannon.z});
+  t3d_matrix_push(m);
+  rspq_block_run(cannon_block);
+  t3d_matrix_pop(1);
 }
 
 void water_draw(float time) {
