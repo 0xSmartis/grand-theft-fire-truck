@@ -85,6 +85,7 @@ int main(void) {
       fires_reset();
       cars_reset();
       roadblocks_reset();
+      water_reset();
       snap = true;
     }
 

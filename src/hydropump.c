@@ -31,6 +31,8 @@
 #define WATER_IMPACT_Y 0.6f
 // how much the stream bends upwards (peak lift = ARC / 4 m)
 #define WATER_ARC 2.0f
+// tank units per seconds
+#define WATER_USE 15.0f
 
 // --- Drawing
 
@@ -48,6 +50,7 @@ static T3DMat4FP* cannon_matrices;
 static unsigned cannon_frame;
 
 static bool spraying;
+static float water;
 static Point start, end;
 static T3DVertPacked* vert_buffers;
 static T3DMat4FP* world_matrix;
@@ -56,6 +59,13 @@ static T3DVertPacked* verts;
 static int vert_count;
 
 // --- Logic
+
+void water_reset(void) {
+  water = WATER_TANK;
+  spraying = false;
+}
+
+float water_left(void) { return water; }
 
 void water_update(const Truck* truck, bool spray, float dt) {
   spraying = false;
@@ -71,11 +81,13 @@ void water_update(const Truck* truck, bool spray, float dt) {
   cannon_yaw = remainderf(cannon_yaw + clampf(turn, -max_turn, max_turn), TAU);
 
   if (!spray || !f || fabsf(turn) > CANNON_AIMED) return;
+  if (water <= 0.0f) return;
 
   start = (Point){cannon.x + sinf(cannon_yaw) * MUZZLE_FWD, cannon.y + MUZZLE_Y,
                   cannon.z + cosf(cannon_yaw) * MUZZLE_FWD};
   end = (Point){f->x, f->y + WATER_IMPACT_Y, f->z};
   spraying = true;
+  water = fmaxf(0.0f, water - WATER_USE * dt);
   fires_extinguish(target, WATER_POWER * dt);
 }
 
@@ -111,6 +123,7 @@ void water_init(void) {
   t3d_mat4fp_from_srt_euler(world_matrix,
                             (float[3]){MODEL_SCALE, MODEL_SCALE, MODEL_SCALE},
                             (float[3]){0, 0, 0}, (float[3]){0, 0, 0});
+  water_reset();
 }
 
 void cannon_draw(void) {
