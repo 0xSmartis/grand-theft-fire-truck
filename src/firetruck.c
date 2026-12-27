@@ -33,7 +33,7 @@ void truck_reset(Truck* t) {
   };
 }
 
-static void slide_move(Truck* t, float yaw, float distance) {
+static void slide_move(Truck* t, float yaw, float distance, float dt) {
   const Truck before = *t;
 
   t->yaw = yaw;
@@ -58,9 +58,8 @@ static void slide_move(Truck* t, float yaw, float distance) {
 
     // turn the nose away, otherwise it would grind along at an angle
     float turn = (c * p.x - s * p.z) / len;
-    t->yaw = remainderf(
-        t->yaw + turn * t->speed * WALL_TURN * TRUCK_STEP_SECONDS, TAU);
-    t->speed -= t->speed * into * WALL_DRAG * TRUCK_STEP_SECONDS;
+    t->yaw = remainderf(t->yaw + turn * t->speed * WALL_TURN * dt, TAU);
+    t->speed -= t->speed * into * WALL_DRAG * dt;
   }
 
   // wedged in, so better not move at all
@@ -68,26 +67,25 @@ static void slide_move(Truck* t, float yaw, float distance) {
   t->speed = 0.0f;
 }
 
-void truck_step(Truck* t, TruckInput in) {
+void truck_step(Truck* t, TruckInput in, float dt) {
   float target = in.throttle ? 17.0f : 0.0f;
   float accel = in.throttle ? 12.0f : 8.0f;
   if (in.brake) {
     target = -6.5f;
     accel = t->speed > 0.0f ? 31.0f : 12.0f;
   }
-  float s = accel * TRUCK_STEP_SECONDS;
+  float s = accel * dt;
   t->speed += clampf(target - t->speed, -s, s);
 
   float speed = fabsf(t->speed);
   float rate = clampf(speed / 5.0f, 0.25f, 1.0f) * 2.65f;
   rate *= 1.0f - 0.15f * clampf((speed - 5.0f) / 12.0f, 0.0f, 1.0f);
   if (t->speed < 0.0f) rate = -rate;
-  float yaw = remainderf(
-      t->yaw - clampf(in.steer, -1, 1) * rate * TRUCK_STEP_SECONDS, TAU);
+  float yaw = remainderf(t->yaw - clampf(in.steer, -1, 1) * rate * dt, TAU);
 
-  float d = t->speed * TRUCK_STEP_SECONDS;
+  float d = t->speed * dt;
 
-  slide_move(t, yaw, d);
+  slide_move(t, yaw, d, dt);
 }
 
 // --- Rendering

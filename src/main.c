@@ -31,7 +31,7 @@ int main(void) {
   input_init();
   display_init(RESOLUTION_320x240, DEPTH_16_BPP, FB_COUNT, GAMMA_NONE,
                FILTERS_RESAMPLE);
-  display_set_fps_limit(30);
+  display_set_fps_limit(display_get_refresh_rate() / 2);
   rdpq_init();
   t3d_init((T3DInitParams){0});
 
@@ -62,19 +62,12 @@ int main(void) {
 
   bool lights = true;
   bool snap = true;
-  float accumulator = 0.0f;
   float time = 0.0f;
-  uint32_t previous = TICKS_READ();
 
   // --- Game play loop
 
   for (;;) {
-    // --- Time
-
-    uint32_t now = TICKS_READ();
-    float elapsed =
-        fminf(0.10f, (float)TICKS_DISTANCE(previous, now) / TICKS_PER_SECOND);
-    previous = now;
+    float elapsed = fminf(0.10f, display_get_delta_time());
     time += elapsed;
 
     // --- Input (1x frame)
@@ -89,17 +82,16 @@ int main(void) {
       snap = true;
     }
 
-    // --- Physics
-
-    accumulator += elapsed;
-    while (accumulator >= TRUCK_STEP_SECONDS) {
-      truck_step(&truck, in.truck);
-      cars_update(TRUCK_STEP_SECONDS);
-      cars_collide(&truck, TRUCK_STEP_SECONDS);
-      roadblocks_update(&truck, TRUCK_STEP_SECONDS);
-      fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
-      water_update(&truck, in.spray, TRUCK_STEP_SECONDS);
-      accumulator -= TRUCK_STEP_SECONDS;
+    // steps have to fill the whole frame, a leftover would make it jitter
+    int steps = (int)fmaxf(1.0f, roundf(elapsed * 60.0f));
+    float dt = elapsed / steps;
+    for (int i = 0; i < steps; i++) {
+      truck_step(&truck, in.truck, dt);
+      cars_update(dt);
+      cars_collide(&truck, dt);
+      roadblocks_update(&truck, dt);
+      fires_update(dt, truck.x, truck.z);
+      water_update(&truck, in.spray, dt);
     }
 
     // --- Camera

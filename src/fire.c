@@ -109,7 +109,7 @@ static void start_fire(float truck_x, float truck_z) {
     fires[i] = (Fire){
         .x = x,
         .z = z,
-        .y = .1f * CITY_SCALE,
+        .y = .1f * CITY_SCALE + 0.2f,
         .strength = 0.1f,
         .active = true,
     };
