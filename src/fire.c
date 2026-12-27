@@ -71,28 +71,25 @@ static void start_fire(float truck_x, float truck_z) {
   if (i == FIRE_MAX) return;
 
   for (int tries = 0; tries < 24; tries++) {
-    // Four islands and the outer sidewalk
-    int b = rand() % (count + 1);
-    bool outer = b == count;
+    int b = rand() % count;
 
-    float x = outer ? 0 : blocks[b].x * CITY_SCALE;
-    float z = outer ? 0 : blocks[b].z * CITY_SCALE;
+    float x = blocks[b].x * CITY_SCALE;
+    float z = blocks[b].z * CITY_SCALE;
 
-    float w = (outer ? 9 : blocks[b].w) * CITY_SCALE;
-    float d = (outer ? 9 : blocks[b].d) * CITY_SCALE;
+    float w = blocks[b].w * CITY_SCALE;
+    float d = blocks[b].d * CITY_SCALE;
 
     // Keep a reasonable distance from the curb
     float pad = randf(2.5f, 3.5f);
-    float offset = outer ? pad : -pad;
 
     // Coinflip
     float side = rand() % 2 ? 1.0f : -1.0f;
 
     if (randf(0, w + d - 2 * corner) < w - corner) {
       x += randf(-w + corner, w - corner);
-      z += side * (d + offset);
+      z += side * (d - pad);
     } else {
-      x += side * (w + offset);
+      x += side * (w - pad);
       z += randf(-d + corner, d - corner);
     }
 
@@ -112,7 +109,7 @@ static void start_fire(float truck_x, float truck_z) {
     fires[i] = (Fire){
         .x = x,
         .z = z,
-        .y = (outer ? 0.2f : 0.1f) * CITY_SCALE,
+        .y = .1f * CITY_SCALE,
         .strength = 0.1f,
         .active = true,
     };
