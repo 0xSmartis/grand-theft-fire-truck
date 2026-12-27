@@ -39,7 +39,7 @@ typedef struct {
 } Point;
 
 typedef struct {
-  float x, z, life;
+  float x, y, z, life;
 } SteamBurst;
 
 static SteamBurst steam[STEAM_MAX];
@@ -62,20 +62,61 @@ void fires_reset(void) {
 }
 
 static void start_fire(float truck_x, float truck_z) {
-  for (int i = 0; i < FIRE_MAX; i++) {
-    if (fires[i].active) continue;
-    for (int tries = 0; tries < 10; tries++) {
-      float x = randf(-WORLD_LIMIT, WORLD_LIMIT);
-      float z = randf(-WORLD_LIMIT, WORLD_LIMIT);
+  const int count = sizeof blocks / sizeof blocks[0];
+  const float corner = 5.0f;
 
-      // No point setting fire to something we can't reach
-      if (!road_clear(x, z, 0.0f, 1.0f)) continue;
-      
-      float dx = x - truck_x, dz = z - truck_z;
-      if (dx * dx + dz * dz < FIRE_MIN_DISTANCE * FIRE_MIN_DISTANCE) continue;
-      fires[i] = (Fire){.x = x, .z = z, .strength = 0.1f, .active = true};
-      return;
+  // Find a free slot
+  int i = 0;
+  while (i < FIRE_MAX && fires[i].active) i++;
+  if (i == FIRE_MAX) return;
+
+  for (int tries = 0; tries < 24; tries++) {
+    // Four islands and the outer sidewalk
+    int b = rand() % (count + 1);
+    bool outer = b == count;
+
+    float x = outer ? 0 : blocks[b].x * CITY_SCALE;
+    float z = outer ? 0 : blocks[b].z * CITY_SCALE;
+
+    float w = (outer ? 9 : blocks[b].w) * CITY_SCALE;
+    float d = (outer ? 9 : blocks[b].d) * CITY_SCALE;
+
+    // Keep a reasonable distance from the curb
+    float pad = randf(2.5f, 3.5f);
+    float offset = outer ? pad : -pad;
+
+    // Coinflip
+    float side = rand() % 2 ? 1.0f : -1.0f;
+
+    if (randf(0, w + d - 2 * corner) < w - corner) {
+      x += randf(-w + corner, w - corner);
+      z += side * (d + offset);
+    } else {
+      x += side * (w + offset);
+      z += randf(-d + corner, d - corner);
     }
+
+    if (fabsf(x + 5.835f * CITY_SCALE) < 7.5f &&
+        fabsf(z - 1.799f * CITY_SCALE) < 7.5f)
+      continue;
+
+    float dx = x - truck_x;
+    float dz = z - truck_z;
+
+    if (dx * dx + dz * dz < FIRE_MIN_DISTANCE * FIRE_MIN_DISTANCE) continue;
+
+    // This town ain't big enough for two fires
+    if (fires_nearest(x, z, 8.0f) >= 0) continue;
+
+    // We didn't start the fire... we did
+    fires[i] = (Fire){
+        .x = x,
+        .z = z,
+        .y = (outer ? 0.2f : 0.1f) * CITY_SCALE,
+        .strength = 0.1f,
+        .active = true,
+    };
+
     return;  // no free spot found this time
   }
 }
@@ -128,7 +169,12 @@ bool fires_extinguish(int index, float amount) {
   if (!f->active) return false;
   f->strength -= amount;
   if (f->strength > 0.0f) return false;
-  steam[next_steam] = (SteamBurst){f->x, f->z, STEAM_TIME};
+  steam[next_steam] = (SteamBurst){
+      .x = f->x,
+      .y = f->y,
+      .z = f->z,
+      .life = STEAM_TIME,
+  };
   next_steam = (next_steam + 1) % STEAM_MAX;
   *f = (Fire){0};  // fire out: clear the slot so a new fire can use it
   return true;
@@ -198,9 +244,9 @@ static void add_flame(const Fire* f, int index, float time) {
   float h = 3.30f * size;
   float w = 1.11f * size;
 
-  Point center = {f->x, 0.12f, f->z};
-  Point left = {f->x - 0.80f * w, 0.12f, f->z + 0.30f * w};
-  Point right = {f->x + 0.70f * w, 0.12f, f->z + 0.65f * w};
+  Point center = {f->x, f->y + 0.12f, f->z};
+  Point left = {f->x - 0.80f * w, f->y + 0.12f, f->z + 0.30f * w};
+  Point right = {f->x + 0.70f * w, f->y + 0.12f, f->z + 0.65f * w};
 
   int seed = index * 3;
   add_tongue(center, w, h, seed, time);
@@ -267,7 +313,7 @@ static void add_smoke(const Fire* f) {
     float r = (0.75f + 1.35f * t) * (0.65f + 0.35f * size);
     float drift = t * (0.85f + 0.35f * sinf(f->age * 2.0f + i));
 
-    Point p = {f->x + drift, 1.0f + 1.6f * size + 4.5f * t, f->z};
+    Point p = {f->x + drift, f->y + 1.0f + 1.6f * size + 4.5f * t, f->z};
     add_puff(p, r, 0x48485000u | alpha);
   }
 }
@@ -287,7 +333,7 @@ static void add_embers(const Fire* f, int index) {
     float phase = i * 2.4f + index * 1.7f;
     float drift = sinf(phase + f->age * 2.2f);
 
-    Point p = {f->x + 0.65f * t + 0.55f * drift, height + 3.8f * t,
+    Point p = {f->x + 0.65f * t + 0.55f * drift, f->y + height + 3.8f * t,
                f->z + 0.60f * sinf(phase + t)};
 
     float fade = fminf(1.0f, 8.0f * t) * (1.0f - t * t);
@@ -323,7 +369,7 @@ static void draw_puffs(void) {
     float spread = 0.24f + 0.85f * t;
     uint32_t alpha = (uint32_t)(220.0f * (1.0f - t));
     uint32_t color = 0xE8F4FF00u | alpha;
-    Point p = {s->x, 0.50f + 1.35f * t, s->z};
+    Point p = {s->x, s->y + 0.50f + 1.35f * t, s->z};
 
     add_puff(p, r, color);
     add_puff(billboard(p, -spread, -0.30f * t), 0.78f * r, color);

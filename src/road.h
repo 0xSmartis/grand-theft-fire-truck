@@ -8,18 +8,18 @@
 /* The city is on purpose grid-based, for faking the collision colliders.
  */
 
-static inline bool road_clear(float x, float z, float s, float c) {
-  // Pavement blocks in Blender units
-  // Center X, Center Z, Half Width, Half Depth
-  static const struct {
-    float x, z, w, d;
-  } blocks[] = {
-      {-4, -4, 3, 3},
-      {4, -4, 3, 3},
-      {-5, 3.5f, 2, 3.5f},
-      {3, 4, 4, 3},
-  };
+// Pavement blocks in Blender units
+// Center X, Center Z, Half Width, Half Depth
+static const struct {
+  float x, z, w, d;
+} blocks[] = {
+    {-4, -4, 3, 3},
+    {4, -4, 3, 3},
+    {-5, 3.5f, 2, 3.5f},
+    {3, 4, 4, 3},
+};
 
+static inline bool road_clear(float x, float z, float s, float c) {
   // Firetruck half width and half length
   const float w = 1.25f;
   const float l = 3.10f;
@@ -48,7 +48,6 @@ static inline bool road_clear(float x, float z, float s, float c) {
 
     if (fabsf(dx * s + dz * c) >= l + bw * a + bd * b) continue;
 
-    // Bonk!
     return false;
   }
 

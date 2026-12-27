@@ -53,7 +53,7 @@ void water_update(const Truck* truck, bool spray, float dt) {
   if (target < 0) return;  // nothing in range
 
   const Fire* f = fires_get(target);
-  end = (Point){f->x, WATER_IMPACT_Y, f->z};
+  end = (Point){f->x, f->y + WATER_IMPACT_Y, f->z};
   spraying = true;
   fires_extinguish(target, WATER_POWER * dt);
 }

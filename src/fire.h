@@ -4,7 +4,7 @@
 #define FIRE_MAX 8
 
 typedef struct {
-  float x, z;
+  float x, y, z;
   float strength;  // 0..1, grows while it burns
   float age;       // seconds burning
   bool active;
