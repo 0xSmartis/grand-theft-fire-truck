@@ -18,14 +18,28 @@
 
 // --- Drawing
 
-#define FIRE_TRIS 3
-#define FIRE_VERTS (FIRE_MAX * FIRE_TRIS * 3)  // 72, even
-// vertices per load: multiple of 3, even, fits tiny3d's vertex cache
+#define FIRE_TRIS (3 * 4)
 #define FIRE_BATCH 48
+
+#define STEAM_MAX 4
+#define STEAM_TIME 0.5f
+#define STEAM_VERTS (STEAM_MAX * 3 * 4 * 3)
+
+#define SMOKE_PUFFS 3
+#define SMOKE_TIME 2.4f
+#define SMOKE_VERTS (FIRE_MAX * SMOKE_PUFFS * 4 * 3)
+#define FIRE_VERTS (FIRE_MAX * FIRE_TRIS * 3 + STEAM_VERTS + SMOKE_VERTS)
 
 typedef struct {
   float x, y, z;
 } Point;
+
+typedef struct {
+  float x, z, life;
+} SteamBurst;
+
+static SteamBurst steam[STEAM_MAX];
+static int next_steam;
 
 static Fire fires[FIRE_MAX];
 static float spawn_timer;
@@ -38,6 +52,8 @@ static unsigned frame_idx;
 
 void fires_reset(void) {
   memset(fires, 0, sizeof fires);
+  memset(steam, 0, sizeof steam);
+  next_steam = 0;
   spawn_timer = FIRE_FIRST_SPAWN;
 }
 
@@ -57,6 +73,10 @@ static void start_fire(float truck_x, float truck_z) {
 }
 
 void fires_update(float dt, float truck_x, float truck_z) {
+  for (int i = 0; i < STEAM_MAX; i++) {
+    if (steam[i].life > 0.0f) steam[i].life -= dt;
+  }
+
   spawn_timer -= dt;
   if (spawn_timer <= 0.0f) {
     start_fire(truck_x, truck_z);
@@ -100,6 +120,8 @@ bool fires_extinguish(int index, float amount) {
   if (!f->active) return false;
   f->strength -= amount;
   if (f->strength > 0.0f) return false;
+  steam[next_steam] = (SteamBurst){f->x, f->z, STEAM_TIME};
+  next_steam = (next_steam + 1) % STEAM_MAX;
   *f = (Fire){0};  // fire out: clear the slot so a new fire can use it
   return true;
 }
@@ -132,45 +154,60 @@ static Point billboard(Point c, float across, float up) {
   return (Point){c.x - cam_cos * across, c.y + up, c.z + cam_sin * across};
 }
 
+static void add_tongue(Point b, float w, float h, int index, float time) {
+  Point a = billboard(b, -w, 0);
+  Point c = billboard(b, w, 0);
+
+  float phase = time * 8.0f + index * 1.7f;
+  float bend = 0.12f * w * sinf(phase);
+  float sway = 0.32f * w * sinf(phase - 0.8f);
+
+  float rise = sinf(time * 11.0f + index * 2.3f);
+  float flicker = sinf(time * 27.0f + index * 4.1f);
+
+  float shoulder_h = h * (0.45f + 0.04f * rise);
+  float tip_h = h * (1.0f + 0.12f * rise + 0.06f * flicker);
+
+  Point d = billboard(b, bend - 0.72f * w, shoulder_h);
+  Point e = billboard(b, bend + 0.72f * w, shoulder_h);
+  Point tip = billboard(b, sway, tip_h);
+
+  uint32_t green = (uint32_t)(225.0f + 25.0f * flicker);
+
+  const uint32_t orange = 0xF4571AFF;
+  const uint32_t core = 0xFF0073FF | (green << 16);
+  const uint32_t red = 0xD83616FF;
+
+  triangle(d, a, b, orange, core);
+  triangle(e, d, b, orange, core);
+  triangle(c, e, b, orange, core);
+  triangle(d, e, tip, orange, red);
+}
+
 static void add_flame(const Fire* f, int index, float time) {
-  float phase = time * 13.0f + index * 1.7f;  // each fire flickers out of step
-  float height = 0.9f + 2.4f * f->strength;
-  float width = 0.36f + 0.75f * f->strength;
-  float sway = sinf(phase) * 0.23f;
+  float s = f->strength;
+  float size = sqrtf(s);
+  float h = 3.30f * size;
+  float w = 1.11f * size;
 
-  Point base = {f->x, 0.12f, f->z};
-  Point left = billboard(base, -width, 0);
-  Point right = billboard(base, width, 0);
-  Point mid = billboard(base, sway, height * 0.61f);
+  Point center = {f->x, 0.12f, f->z};
+  Point left = {f->x - 0.80f * w, 0.12f, f->z + 0.30f * w};
+  Point right = {f->x + 0.70f * w, 0.12f, f->z + 0.65f * w};
 
-  // Drawing the triangles:
-  /*
-                T2 (right tip, tallest)
-   T1        /|
-   (left    / |
-    tip)   /  |
-     \    /   |
-      \  /    |
-       mid ---+
-      /   \   |
-     /     \  |
-    /       \ |
-  left ----- right
-  */
+  int seed = index * 3;
+  add_tongue(center, w, h, seed, time);
 
-  // 🔥🔥🔥
-  // 0xD83616 -> dark orange-red
-  // 0xFFAD2C -> orange-yellow
-  // 0xF4571A -> orange
-  // 0xFFBD37 -Y yellow
-  // 0xE8461A -> red-orange
-  // 0xFFD24A -> light yellow
+  if (s > 0.65f) {
+    float scale = (s - 0.65f) / 0.35f;
+    add_tongue(left, 0.70f * w * scale, 0.65f * h * scale, seed + 1,
+               time * 1.30f);
+  }
 
-  triangle(left, right, mid, 0xD83616FF, 0xFFAD2CFF);  // flame body
-  triangle(left, mid, billboard(base, -width * 0.78f + sway, height * 0.87f),
-           0xF4571AFF, 0xFFBD37FF);  // left tongue
-  triangle(mid, right, billboard(base, width * 0.72f + sway * 1.3f, height),
-           0xE8461AFF, 0xFFD24AFF);  // right tongue
+  if (s > 0.30f) {
+    float scale = (s - 0.30f) / 0.70f;
+    add_tongue(right, 0.75f * w * scale, 0.80f * h * scale, seed + 2,
+               time * 0.85f);
+  }
 }
 
 void fires_init(void) {
@@ -185,6 +222,83 @@ void fires_init(void) {
   fires_reset();
 }
 
+static void draw_vertices(int first, int end) {
+  for (int base = first; base < end; base += FIRE_BATCH) {
+    int n = end - base < FIRE_BATCH ? end - base : FIRE_BATCH;
+    t3d_vert_load(&verts[base / 2], 0, n);
+    t3d_tri_draw_unindexed(0, n / 3);
+    t3d_tri_sync();
+  }
+}
+
+static void add_puff(Point p, float r, uint32_t core) {
+  Point left = billboard(p, -r, 0);
+  Point bottom = billboard(p, 0, -r);
+  Point right = billboard(p, r, 0);
+  Point top = billboard(p, 0, r);
+
+  uint32_t edge = core & 0xFFFFFF00u;
+
+  triangle(left, bottom, p, edge, core);
+  triangle(bottom, right, p, edge, core);
+  triangle(right, top, p, edge, core);
+  triangle(top, left, p, edge, core);
+}
+
+static void add_smoke(const Fire* f) {
+  float size = sqrtf(f->strength);
+
+  for (int i = 0; i < SMOKE_PUFFS; i++) {
+    float t = f->age / SMOKE_TIME - (float)i / SMOKE_PUFFS;
+    if (t < 0.0f) continue;
+    t -= floorf(t);
+
+    float fade = 4.0f * t * (1.0f - t);
+    uint32_t alpha = (uint32_t)(150.0f * size * fade);
+
+    float r = (0.75f + 1.35f * t) * (0.65f + 0.35f * size);
+    float drift = t * (0.85f + 0.35f * sinf(f->age * 2.0f + i));
+
+    Point p = {f->x + drift, 1.0f + 1.6f * size + 4.5f * t, f->z};
+    add_puff(p, r, 0x48485000u | alpha);
+  }
+}
+
+static void draw_puffs(void) {
+  int first = vert_count;
+
+  for (int i = 0; i < FIRE_MAX; i++) {
+    if (fires[i].active) add_smoke(&fires[i]);
+  }
+
+  for (int i = 0; i < STEAM_MAX; i++) {
+    SteamBurst* s = &steam[i];
+    if (s->life <= 0.0f) continue;
+
+    float t = 1.0f - s->life / STEAM_TIME;
+    float r = 0.45f + 0.75f * t;
+    float spread = 0.24f + 0.85f * t;
+    uint32_t alpha = (uint32_t)(220.0f * (1.0f - t));
+    uint32_t color = 0xE8F4FF00u | alpha;
+    Point p = {s->x, 0.50f + 1.35f * t, s->z};
+
+    add_puff(p, r, color);
+    add_puff(billboard(p, -spread, -0.30f * t), 0.78f * r, color);
+    add_puff(billboard(p, spread, -0.50f * t), 0.86f * r, color);
+  }
+
+  if (first == vert_count) return;
+
+  rdpq_mode_push();
+  rdpq_mode_alphacompare(0);
+  rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+  rdpq_mode_zbuf(true, false);
+
+  draw_vertices(first, vert_count);
+
+  rdpq_mode_pop();
+}
+
 void fires_draw(float camera_yaw, float time) {
   // Own buffer per framebuffer, RSP maybe busy reading last frames vertices
   verts = &vert_buffers[frame_idx * (FIRE_VERTS / 2)];
@@ -195,7 +309,6 @@ void fires_draw(float camera_yaw, float time) {
 
   for (int i = 0; i < FIRE_MAX; i++)
     if (fires[i].active) add_flame(&fires[i], i, time);
-  if (vert_count == 0) return;
 
   rdpq_mode_combiner(
       RDPQ_COMBINER_SHADE);  // vertex colors only, no texture for now
@@ -204,11 +317,7 @@ void fires_draw(float camera_yaw, float time) {
       T3D_FLAG_NO_LIGHT);  // no culling, visible from both sides
 
   t3d_matrix_push(world_matrix);
-  for (int base = 0; base < vert_count; base += FIRE_BATCH) {
-    int n = vert_count - base < FIRE_BATCH ? vert_count - base : FIRE_BATCH;
-    t3d_vert_load(&verts[base / 2], 0, (n + 1) & ~1);  // loads come in pairs
-    t3d_tri_draw_unindexed(0, n / 3);
-    t3d_tri_sync();
-  }
+  draw_vertices(0, vert_count);
+  draw_puffs();
   t3d_matrix_pop(1);
 }
