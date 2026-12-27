@@ -10,12 +10,13 @@
 #include "beacon.h"
 #include "globals.h"
 #include "mathf.h"
+#include "road.h"
 #include "waypoints.h"
 
 #define TRUCK_SCALE 2.0f
 
 static rspq_block_t* block;
-static T3DMat4FP* matrices; 
+static T3DMat4FP* matrices;
 static unsigned frameIdx;
 static Beacon beacon;
 
@@ -28,6 +29,22 @@ void truck_reset(Truck* t) {
       .yaw = TAU * 0.25f,
       .speed = 0.0f,
   };
+}
+
+static bool try_move(Truck* t, float yaw, float distance) {
+  float s = sinf(yaw);
+  float c = cosf(yaw);
+
+  float x = t->x + s * distance;
+  float z = t->z + c * distance;
+
+  if (!road_clear(x, z, s, c)) return false;
+
+  t->x = x;
+  t->z = z;
+  t->yaw = yaw;
+
+  return true;
 }
 
 void truck_step(Truck* t, TruckInput in) {
@@ -44,12 +61,17 @@ void truck_step(Truck* t, TruckInput in) {
   float rate = clampf(speed / 5.0f, 0.25f, 1.0f) * 2.65f;
   rate *= 1.0f - 0.15f * clampf((speed - 5.0f) / 12.0f, 0.0f, 1.0f);
   if (t->speed < 0.0f) rate = -rate;
-  t->yaw = remainderf(
+  float yaw = remainderf(
       t->yaw - clampf(in.steer, -1, 1) * rate * TRUCK_STEP_SECONDS, TAU);
 
   float d = t->speed * TRUCK_STEP_SECONDS;
-  t->x = clampf(t->x + sinf(t->yaw) * d, -WORLD_LIMIT, WORLD_LIMIT);
-  t->z = clampf(t->z + cosf(t->yaw) * d, -WORLD_LIMIT, WORLD_LIMIT);
+
+  if (try_move(t, yaw, d)) return;
+
+  if (yaw != t->yaw && try_move(t, t->yaw, d)) return;
+  t->speed = 0.0f;
+
+  try_move(t, yaw, 0.0f);
 }
 
 // --- Rendering

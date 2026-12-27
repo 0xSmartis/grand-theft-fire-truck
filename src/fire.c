@@ -8,6 +8,7 @@
 
 #include "globals.h"
 #include "mathf.h"
+#include "road.h"
 
 // --- Tuning
 
@@ -28,7 +29,10 @@
 #define SMOKE_PUFFS 3
 #define SMOKE_TIME 2.4f
 #define SMOKE_VERTS (FIRE_MAX * SMOKE_PUFFS * 4 * 3)
-#define FIRE_VERTS (FIRE_MAX * FIRE_TRIS * 3 + STEAM_VERTS + SMOKE_VERTS)
+#define EMBER_COUNT 3
+#define EMBER_VERTS (FIRE_MAX * EMBER_COUNT * 6 * 3)
+#define FIRE_VERTS \
+  (FIRE_MAX * FIRE_TRIS * 3 + STEAM_VERTS + SMOKE_VERTS + EMBER_VERTS)
 
 typedef struct {
   float x, y, z;
@@ -63,6 +67,10 @@ static void start_fire(float truck_x, float truck_z) {
     for (int tries = 0; tries < 10; tries++) {
       float x = randf(-WORLD_LIMIT, WORLD_LIMIT);
       float z = randf(-WORLD_LIMIT, WORLD_LIMIT);
+
+      // No point setting fire to something we can't reach
+      if (!road_clear(x, z, 0.0f, 1.0f)) continue;
+      
       float dx = x - truck_x, dz = z - truck_z;
       if (dx * dx + dz * dz < FIRE_MIN_DISTANCE * FIRE_MIN_DISTANCE) continue;
       fires[i] = (Fire){.x = x, .z = z, .strength = 0.1f, .active = true};
@@ -264,6 +272,41 @@ static void add_smoke(const Fire* f) {
   }
 }
 
+static void add_embers(const Fire* f, int index) {
+  float heat = clampf((f->strength - 0.30f) / 0.35f, 0.0f, 1.0f);
+  if (heat <= 0.0f) return;
+
+  float height = 2.5f * sqrtf(f->strength);
+
+  for (int i = 0; i < EMBER_COUNT; i++) {
+    float cycle = f->age / (1.35f + 0.13f * i) + 0.37f * i + 0.17f * index;
+    float t = cycle - floorf(cycle);
+    if (t >= 0.65f) continue;
+    t /= 0.65f;
+
+    float phase = i * 2.4f + index * 1.7f;
+    float drift = sinf(phase + f->age * 2.2f);
+
+    Point p = {f->x + 0.65f * t + 0.55f * drift, height + 3.8f * t,
+               f->z + 0.60f * sinf(phase + t)};
+
+    float fade = fminf(1.0f, 8.0f * t) * (1.0f - t * t);
+    uint32_t alpha = (uint32_t)(255.0f * heat * fade);
+    float r = 0.14f - 0.06f * t;
+
+    add_puff(p, 3.0f * r, 0xFF650000u | (alpha / 2));
+
+    Point left = billboard(p, -r, 0);
+    Point right = billboard(p, r, 0);
+    Point top = billboard(p, 0, r);
+    Point tail = billboard(p, 0, -2.0f * r);
+
+    uint32_t hot = 0xFFF19A00u | alpha;
+    triangle(left, right, top, hot, hot);
+    triangle(right, left, tail, hot, 0xFF570000u);
+  }
+}
+
 static void draw_puffs(void) {
   int first = vert_count;
 
@@ -285,6 +328,10 @@ static void draw_puffs(void) {
     add_puff(p, r, color);
     add_puff(billboard(p, -spread, -0.30f * t), 0.78f * r, color);
     add_puff(billboard(p, spread, -0.50f * t), 0.86f * r, color);
+  }
+
+  for (int i = 0; i < FIRE_MAX; i++) {
+    if (fires[i].active) add_embers(&fires[i], i);
   }
 
   if (first == vert_count) return;
