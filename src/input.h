@@ -9,7 +9,7 @@ typedef struct {
   bool spray;  // hold
   bool toggle_lights;
   bool start;
-  bool refill; 
+  bool refill;
 } Input;
 
 void input_init(void);   // just a joypad_init(); wrapper
