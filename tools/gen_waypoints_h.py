@@ -1,20 +1,39 @@
 """Generate the Waypoint.h based on a .glb empties"""
-"""python3 tools/gen_waypoints_h.py assets/ground.glb src/waypoints.h"""
+"""python3 tools/gen_waypoints_h.py assets/city.glb build/waypoints.h"""
 
 import json, struct, sys
 
 data = open(sys.argv[1], "rb").read()
 json_size = struct.unpack_from("<I", data, 12)[0]
 nodes = json.loads(data[20:20 + json_size])["nodes"]
+
+# Where the fun begins
+start = next((n.get("translation", [0, 0, 0])
+              for n in nodes if n.get("name") == "Starting_Location"), None)
+
+if start is None:
+    sys.exit(f"{sys.argv[1]}: No Starting_Location. Dude, where's my firetruck?")
+
+# Where the other dudes are going
 points = sorted((n["name"], n.get("translation", [0, 0, 0]))
                 for n in nodes if n.get("name", "").startswith("Waypoint"))
+
 if len(points) < 2:
-    sys.exit(f"{sys.argv[1]}: need at least 2 'Waypoint' empties. Found: {len(points)}")
+    sys.exit(f"{sys.argv[1]}: need at least 2 Waypoints. Found: {len(points)}")
 
 with open(sys.argv[2], "w") as out:
     out.write(f"// Auto-Generated from {sys.argv[1]}. U Can't Touch This.\n#pragma once\n\n")
+    out.write('#include "globals.h"\n\n')
+
+    # Home sweet home
+    x, _, z = start
+    out.write(f"#define CITY_START_X ({x:.6f}f * CITY_SCALE)\n")
+    out.write(f"#define CITY_START_Z ({z:.6f}f * CITY_SCALE)\n\n")
+
     out.write(f"#define WAYPOINT_COUNT {len(points)}\n\n")
     out.write("static const struct { float x, z; } waypoints[WAYPOINT_COUNT] = {\n")
+
     for name, (x, _, z) in points:
-        out.write(f"    {{{x:.3f}f, {z:.3f}f}},  // {name}\n")
+        out.write(f"    {{{x:.3f}f * CITY_SCALE, {z:.3f}f * CITY_SCALE}},  // {name}\n")
+
     out.write("};\n")

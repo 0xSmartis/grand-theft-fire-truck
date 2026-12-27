@@ -7,7 +7,7 @@ TV ?= pal
 
 
 sources     := $(wildcard src/*.c)
-assets_glb  := $(wildcard assets/*.glb)
+assets_glb  := $(filter-out assets/ground.glb,$(wildcard assets/*.glb))
 assets_png  := $(shell find assets -name '*.png')
 assets_conv := $(assets_glb:assets/%.glb=filesystem/%.t3dm) \
                $(assets_png:assets/%.png=filesystem/%.sprite)
@@ -33,11 +33,12 @@ $(BUILD_DIR)/$(TARGET).elf: $(sources:%.c=$(BUILD_DIR)/%.o)
 $(TARGET).z64: $(BUILD_DIR)/$(TARGET).dfs
 -include $(wildcard $(BUILD_DIR)/src/*.d)
 
-$(BUILD_DIR)/waypoints.h: assets/ground.glb tools/gen_waypoints_h.py
+$(BUILD_DIR)/waypoints.h: assets/city.glb tools/gen_waypoints_h.py
 	@mkdir -p $(dir $@)
 	python3 tools/gen_waypoints_h.py $< $@
 
 $(BUILD_DIR)/src/car.o: $(BUILD_DIR)/waypoints.h
+$(BUILD_DIR)/src/firetruck.o: $(BUILD_DIR)/waypoints.h
 
 include $(N64_INST)/include/n64.mk
 include $(N64_INST)/include/t3d.mk

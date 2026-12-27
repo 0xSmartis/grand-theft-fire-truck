@@ -34,16 +34,17 @@ int main(void) {
   rdpq_init();
   t3d_init((T3DInitParams){0});
 
-  // --- Testing ground
+  T3DModel* city = t3d_model_load("rom:/city.t3dm");
 
-  T3DModel* ground = t3d_model_load("rom:/ground.t3dm");
   rspq_block_begin();
-  t3d_model_draw(ground);
-  rspq_block_t* groundBlock = rspq_block_end();
+  t3d_model_draw(city);
+  rspq_block_t* cityBlock = rspq_block_end();
 
-  T3DMat4FP* groundMat = malloc_uncached(sizeof(T3DMat4FP));
-  const float s = 1.0f / VERTEX_SCALE;
-  t3d_mat4fp_from_srt_euler(groundMat, (float[3]){s, s, s}, (float[3]){0, 0, 0},
+  T3DMat4FP* cityMat = malloc_uncached(sizeof(T3DMat4FP));
+
+  const float s = CITY_SCALE * MODEL_SCALE;
+
+  t3d_mat4fp_from_srt_euler(cityMat, (float[3]){s, s, s}, (float[3]){0, 0, 0},
                             (float[3]){0, 0, 0});
 
   firetruck_init();
@@ -58,10 +59,9 @@ int main(void) {
   truck_reset(&truck);
 
   bool lights = true;
-  bool snap =
-      true;  // jump the camera into place on the first frame and after a reset
+  bool snap = true;
   float accumulator = 0.0f;
-  float time = 0.0f;  // drives the beacon flip of the firetruck
+  float time = 0.0f;
   uint32_t previous = TICKS_READ();
 
   // --- Game play loop
@@ -115,8 +115,8 @@ int main(void) {
     t3d_light_set_count(0);
     rdpq_set_prim_color(RGBA32(255, 255, 255, 255));
 
-    t3d_matrix_push(groundMat);
-    rspq_block_run(groundBlock);
+    t3d_matrix_push(cityMat);
+    rspq_block_run(cityBlock);
     t3d_matrix_pop(1);
 
     cars_draw(time);

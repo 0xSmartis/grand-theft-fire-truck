@@ -10,17 +10,25 @@
 #include "beacon.h"
 #include "globals.h"
 #include "mathf.h"
+#include "waypoints.h"
 
 #define TRUCK_SCALE 2.0f
 
 static rspq_block_t* block;
-static T3DMat4FP* matrices;  // one per framebuffer
+static T3DMat4FP* matrices; 
 static unsigned frameIdx;
 static Beacon beacon;
 
 // --- Physics
 
-void truck_reset(Truck* t) { *t = (Truck){0}; }
+void truck_reset(Truck* t) {
+  *t = (Truck){
+      .x = CITY_START_X,
+      .z = CITY_START_Z,
+      .yaw = TAU * 0.25f,
+      .speed = 0.0f,
+  };
+}
 
 void truck_step(Truck* t, TruckInput in) {
   float target = in.throttle ? 17.0f : 0.0f;

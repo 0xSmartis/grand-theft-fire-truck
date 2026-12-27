@@ -10,10 +10,6 @@
 
 #define MODEL_SCALE (1.0f / VERTEX_SCALE)
 
-// --- testing ground.glb
-
-// ground plane is 200 x 200 m
-#define WORLD_HALF_SIZE 100.0f
-
-// how far the truck may drive for now (testing)
+#define CITY_SCALE 7.5f
+#define WORLD_HALF_SIZE (10.0f * CITY_SCALE)
 #define WORLD_LIMIT (WORLD_HALF_SIZE - 5.0f)
