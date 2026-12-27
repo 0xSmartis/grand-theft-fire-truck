@@ -19,6 +19,8 @@
 #define CAR_TURN_RATE 2.0f  // turning circle = speed / rate = 4.5 m
 // must be bigger than the turning circle, or a car can orbit a waypoint forever
 #define CAR_REACH 5.0f
+// a road is 2 Blender units wide, so this is the middle of the right half
+#define LANE_OFFSET (0.5f * CITY_SCALE)
 
 #define TRUCK_RADIUS 1.1f
 #define TRUCK_SPACING 1.9f
@@ -28,7 +30,9 @@
 #define CRASH_DRAG 2.0f
 #define CRASH_FRONT 0.7f
 
-// --- Colors
+static struct {
+  float x, z;
+} lane[WAYPOINT_COUNT];
 
 static const color_t paints[] = {
     {0xC8, 0x28, 0x20, 0xFF},  // red
@@ -48,19 +52,40 @@ static Beacon beacon;
 static T3DMat4FP* matrices;
 static unsigned frame_idx;
 
-// --- Logic
+static void build_lane(void) {
+  for (int i = 0; i < WAYPOINT_COUNT; i++) {
+    int prev = (i + WAYPOINT_COUNT - 1) % WAYPOINT_COUNT;
+    int next = (i + 1) % WAYPOINT_COUNT;
+
+    float in_x = waypoints[i].x - waypoints[prev].x;
+    float in_z = waypoints[i].z - waypoints[prev].z;
+    float out_x = waypoints[next].x - waypoints[i].x;
+    float out_z = waypoints[next].z - waypoints[i].z;
+    float in_len = sqrtf(in_x * in_x + in_z * in_z);
+    float out_len = sqrtf(out_x * out_x + out_z * out_z);
+
+    // in a corner it has to be right of both roads
+    float x = -in_z / in_len - out_z / out_len;
+    float z = in_x / in_len + out_x / out_len;
+
+    // a U-turn has no right side, and would divide by 0
+    float len2 = fmaxf(x * x + z * z, 1.0f);
+    lane[i].x = waypoints[i].x + x * 2.0f / len2 * LANE_OFFSET;
+    lane[i].z = waypoints[i].z + z * 2.0f / len2 * LANE_OFFSET;
+  }
+}
 
 // the yaw that looks from the car to its target waypoint
 static float yaw_to_target(const Car* c) {
-  return atan2f(waypoints[c->target].x - c->x, waypoints[c->target].z - c->z);
+  return atan2f(lane[c->target].x - c->x, lane[c->target].z - c->z);
 }
 
 void cars_reset(void) {
   for (int i = 0; i < CAR_COUNT; i++) {
     Car* c = &cars[i];
     *c = (Car){
-        .x = waypoints[i].x,
-        .z = waypoints[i].z,
+        .x = lane[i].x,
+        .z = lane[i].z,
         .target = (i + 1) % WAYPOINT_COUNT,
         .paint = i % PAINT_COUNT,
         .police = i == CAR_COUNT - 1,  // the last one is the police car
@@ -77,8 +102,8 @@ void cars_update(float dt) {
       continue;
     }
 
-    float dx = waypoints[c->target].x - c->x;
-    float dz = waypoints[c->target].z - c->z;
+    float dx = lane[c->target].x - c->x;
+    float dz = lane[c->target].z - c->z;
     if (dx * dx + dz * dz < CAR_REACH * CAR_REACH)
       c->target = (c->target + 1) % WAYPOINT_COUNT;
 
@@ -180,11 +205,6 @@ static bool is_car_part(void* ud, const T3DObject* obj) {
          strcmp(obj->name, "Police_Markings") != 0;
 }
 
-// static bool is_marking(void* ud, const T3DObject* obj) {
-//   (void)ud;
-//   return strcmp(obj->name, "Police_Markings") == 0;
-// }
-
 static bool is_police_part(void* ud, const T3DObject* obj) {
   return !is_car_part(ud, obj);
 }
@@ -210,6 +230,8 @@ void cars_init(void) {
   police_block = rspq_block_end();
 
   matrices = malloc_uncached(sizeof(T3DMat4FP) * CAR_COUNT * FB_COUNT);
+
+  build_lane();
   cars_reset();
 }
 
