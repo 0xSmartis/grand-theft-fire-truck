@@ -99,6 +99,7 @@ int main(void) {
       roadblocks_update(&truck, dt);
       fires_update(dt, truck.x, truck.z);
       water_update(&truck, in.spray, dt);
+      water_refill(&truck, in.refill, dt);
     }
 
     // --- Camera

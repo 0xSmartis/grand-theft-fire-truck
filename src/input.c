@@ -32,5 +32,6 @@ Input input_read(void) {
       .toggle_lights = pressed.c_left,
       .start = pressed.start,
       .spray = pad.btn.z,
+      .refill = pad.btn.r, 
   };
 }

@@ -23,4 +23,7 @@ void hud_draw(float time) {
   rdpq_text_printf(NULL, FONT_DEBUG, 16, 48, "POLICE STARS %d/%d", 0, 6);
   rdpq_text_printf(NULL, FONT_DEBUG, 16, 60, "WATER %d/%d",
                    (int)ceilf(water_left()), (int)WATER_TANK);
+
+  if (water_at_hydrant() && water_left() < WATER_TANK)
+    rdpq_text_print(NULL, FONT_DEBUG, 16, 72, "HOLD R TO REFILL");
 }

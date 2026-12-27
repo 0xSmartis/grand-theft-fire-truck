@@ -9,6 +9,7 @@
 #include "fire.h"
 #include "globals.h"
 #include "mathf.h"
+#include "waypoints.h"
 
 // --- Settings
 
@@ -33,6 +34,10 @@
 #define WATER_ARC 2.0f
 // tank units per seconds
 #define WATER_USE 15.0f
+// tank units per second
+#define WATER_REFILL 50.0f
+// from the middle of the truck
+#define HYDRANT_RANGE 6.0f
 
 // --- Drawing
 
@@ -57,6 +62,7 @@ static T3DMat4FP* world_matrix;
 static unsigned frame_idx;
 static T3DVertPacked* verts;
 static int vert_count;
+static bool at_hydrant;
 
 // --- Logic
 
@@ -66,6 +72,17 @@ void water_reset(void) {
 }
 
 float water_left(void) { return water; }
+
+void water_refill(const Truck* truck, bool refill, float dt) {
+  float dx = truck->x - HYDRANT_X;
+  float dz = truck->z - HYDRANT_Z;
+  at_hydrant = dx * dx + dz * dz < HYDRANT_RANGE * HYDRANT_RANGE;
+
+  if (refill && at_hydrant)
+    water = fminf(WATER_TANK, water + WATER_REFILL * dt);
+}
+
+bool water_at_hydrant(void) { return at_hydrant; }
 
 void water_update(const Truck* truck, bool spray, float dt) {
   spraying = false;
