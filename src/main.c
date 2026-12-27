@@ -11,6 +11,7 @@
 #include "globals.h"
 #include "hydropump.h"
 #include "input.h"
+#include "roadblock.h"
 
 int main(void) {
   // --- Debug stuff
@@ -51,6 +52,7 @@ int main(void) {
   fires_init();
   water_init();
   cars_init();
+  roadblocks_init();  
 
   Camera cam;
   camera_init(&cam);
@@ -83,6 +85,7 @@ int main(void) {
       truck_reset(&truck);
       fires_reset();
       cars_reset();
+      roadblocks_reset();      
       snap = true;
     }
 
@@ -93,6 +96,7 @@ int main(void) {
       truck_step(&truck, in.truck);
       cars_update(TRUCK_STEP_SECONDS);
       cars_collide(&truck, TRUCK_STEP_SECONDS);
+      roadblocks_update(&truck, TRUCK_STEP_SECONDS); 
       fires_update(TRUCK_STEP_SECONDS, truck.x, truck.z);
       water_update(&truck, in.spray, TRUCK_STEP_SECONDS);
       accumulator -= TRUCK_STEP_SECONDS;
@@ -120,6 +124,7 @@ int main(void) {
     t3d_matrix_pop(1);
 
     cars_draw(time);
+    roadblocks_draw();   
     firetruck_draw(&truck, time, lights);
     fires_draw(cam.yaw, time);
     water_draw(time);
