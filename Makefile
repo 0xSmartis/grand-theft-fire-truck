@@ -44,7 +44,7 @@ include $(N64_INST)/include/t3d.mk
 
 $(BUILD_DIR)/$(TARGET).elf: $(sources:%.c=$(BUILD_DIR)/%.o)
 
-N64_CFLAGS += -std=gnu2x -Wextra -Werror -I$(BUILD_DIR)
+N64_CFLAGS += -std=gnu2x -Wextra -Werror -Isrc -I$(BUILD_DIR)
 N64_ROM_TITLE := "GTFiretruck"
 N64_ROM_EXPANSIONPAK := unused
 N64_ROM_SAVETYPE := eeprom4k
