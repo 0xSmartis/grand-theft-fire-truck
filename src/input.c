@@ -30,7 +30,7 @@ Input input_read(void) {
               .brake = pad.btn.b,
           },
       .toggle_lights = pressed.c_left,
-      .reset = pressed.start,
+      .start = pressed.start,
       .spray = pad.btn.z,
   };
 }

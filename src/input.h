@@ -8,7 +8,7 @@ typedef struct {
   TruckInput truck;
   bool spray;  // hold
   bool toggle_lights;
-  bool reset;
+  bool start;
 } Input;
 
 void input_init(void);   // just a joypad_init(); wrapper

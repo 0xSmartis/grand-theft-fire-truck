@@ -12,6 +12,7 @@
 #include "hydropump.h"
 #include "input.h"
 #include "roadblock.h"
+#include "title.h"
 
 int main(void) {
   // --- Debug stuff
@@ -54,6 +55,8 @@ int main(void) {
   cars_init();
   roadblocks_init();
 
+  title_run();
+
   Camera cam;
   camera_init(&cam);
 
@@ -74,7 +77,7 @@ int main(void) {
 
     Input in = input_read();
     if (in.toggle_lights) lights = !lights;
-    if (in.reset) {
+    if (in.start) {
       truck_reset(&truck);
       fires_reset();
       cars_reset();
