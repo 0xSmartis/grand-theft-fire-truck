@@ -19,10 +19,17 @@ static const struct {
     {3, 4, 4, 3},
 };
 
-static inline bool road_clear(float x, float z, float s, float c) {
+typedef struct {
+  float x, z;
+} Push;
+
+static inline Push road_push(float x, float z, float s, float c) {
   // Firetruck half width and half length
   const float w = 1.25f;
   const float l = 3.10f;
+
+  // without a little tolerance, rounding errors would count as touching
+  const float skin = 0.001f;
 
   float a = fabsf(s);
   float b = fabsf(c);
@@ -32,7 +39,10 @@ static inline bool road_clear(float x, float z, float s, float c) {
 
   float edge = 9.0f * CITY_SCALE;
 
-  if (fabsf(x) + ex > edge || fabsf(z) + ez > edge) return false;
+  float out_x = fabsf(x) + ex - edge;
+  float out_z = fabsf(z) + ez - edge;
+  if (out_x > skin) return (Push){-copysignf(out_x, x), 0};
+  if (out_z > skin) return (Push){0, -copysignf(out_z, z)};
 
   for (unsigned i = 0; i < sizeof blocks / sizeof blocks[0]; i++) {
     float dx = x - blocks[i].x * CITY_SCALE;
@@ -41,15 +51,27 @@ static inline bool road_clear(float x, float z, float s, float c) {
     float bw = blocks[i].w * CITY_SCALE;
     float bd = blocks[i].d * CITY_SCALE;
 
-    if (fabsf(dx) >= bw + ex) continue;
-    if (fabsf(dz) >= bd + ez) continue;
+    float side = dx * c - dz * s;
+    float front = dx * s + dz * c;
 
-    if (fabsf(dx * c - dz * s) >= w + bw * b + bd * a) continue;
+    float deep_x = bw + ex - fabsf(dx);
+    float deep_z = bd + ez - fabsf(dz);
+    float deep_side = w + bw * b + bd * a - fabsf(side);
+    float deep_front = l + bw * a + bd * b - fabsf(front);
 
-    if (fabsf(dx * s + dz * c) >= l + bw * a + bd * b) continue;
+    // the shallowest direction is the wall it came through
+    float deep = fminf(fminf(deep_x, deep_z), fminf(deep_side, deep_front));
+    if (deep <= skin) continue;
 
-    return false;
+    if (deep == deep_x) return (Push){copysignf(deep, dx), 0};
+    if (deep == deep_z) return (Push){0, copysignf(deep, dz)};
+    if (deep == deep_side) {
+      deep = copysignf(deep, side);
+      return (Push){c * deep, -s * deep};
+    }
+    deep = copysignf(deep, front);
+    return (Push){s * deep, c * deep};
   }
 
-  return true;
+  return (Push){0, 0};
 }

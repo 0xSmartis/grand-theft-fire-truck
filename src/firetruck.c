@@ -14,6 +14,8 @@
 #include "waypoints.h"
 
 #define TRUCK_SCALE 2.0f
+#define WALL_DRAG 8.0f
+#define WALL_TURN 0.3f
 
 static rspq_block_t* block;
 static T3DMat4FP* matrices;
@@ -31,20 +33,39 @@ void truck_reset(Truck* t) {
   };
 }
 
-static bool try_move(Truck* t, float yaw, float distance) {
-  float s = sinf(yaw);
-  float c = cosf(yaw);
+static void slide_move(Truck* t, float yaw, float distance) {
+  const Truck before = *t;
 
-  float x = t->x + s * distance;
-  float z = t->z + c * distance;
-
-  if (!road_clear(x, z, s, c)) return false;
-
-  t->x = x;
-  t->z = z;
   t->yaw = yaw;
+  t->x += sinf(yaw) * distance;
+  t->z += cosf(yaw) * distance;
 
-  return true;
+  // getting out of one wall can push the truck into the next one
+  for (int i = 0; i < 6; i++) {
+    float s = sinf(t->yaw), c = cosf(t->yaw);
+    Push p = road_push(t->x, t->z, s, c);
+    float len = sqrtf(p.x * p.x + p.z * p.z);
+    if (len == 0.0f) return;
+
+    t->x += p.x;
+    t->z += p.z;
+    if (i > 0) continue;
+
+    // 1 = head-on, 0 = just scraping along
+    float into = -(s * p.x + c * p.z) / len;
+    if (t->speed < 0.0f) into = -into;
+    if (into <= 0.0f) continue;
+
+    // turn the nose away, otherwise it would grind along at an angle
+    float turn = (c * p.x - s * p.z) / len;
+    t->yaw = remainderf(
+        t->yaw + turn * t->speed * WALL_TURN * TRUCK_STEP_SECONDS, TAU);
+    t->speed -= t->speed * into * WALL_DRAG * TRUCK_STEP_SECONDS;
+  }
+
+  // wedged in, so better not move at all
+  *t = before;
+  t->speed = 0.0f;
 }
 
 void truck_step(Truck* t, TruckInput in) {
@@ -66,12 +87,7 @@ void truck_step(Truck* t, TruckInput in) {
 
   float d = t->speed * TRUCK_STEP_SECONDS;
 
-  if (try_move(t, yaw, d)) return;
-
-  if (yaw != t->yaw && try_move(t, t->yaw, d)) return;
-  t->speed = 0.0f;
-
-  try_move(t, yaw, 0.0f);
+  slide_move(t, yaw, d);
 }
 
 // --- Rendering
