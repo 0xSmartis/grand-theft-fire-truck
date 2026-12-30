@@ -1,0 +1,36 @@
+GIMP Palette
+Name: Grand Theft Fire Truck - City
+Columns: 8
+#
+  0   0   0	I4 00
+ 17  17  17	I4 01
+ 34  34  34	I4 02
+ 51  51  51	I4 03
+ 68  68  68	I4 04
+ 85  85  85	I4 05
+102 102 102	I4 06
+119 119 119	I4 07
+136 136 136	I4 08
+153 153 153	I4 09
+170 170 170	I4 10
+187 187 187	I4 11
+204 204 204	I4 12
+221 221 221	I4 13
+238 238 238	I4 14
+255 255 255	I4 15
+255 245 218	Ivory
+228 197 149	Wheat
+181 150 116	Sandstone
+234  67  30	Signal red
+204  93  54	Terracotta
+145  65  47	Red oxide
+ 98  62  46	Walnut
+159 104  66	Oak
+ 47  89  73	Fir
+ 84 130  77	Leaf
+120 153  68	Orchard
+161 189 104	Meadow
+ 54  87 115	Slate
+128 166 174	Window glass
+ 43 186 254	Refill blue
+ 38  39  49	Ink
