@@ -23,3 +23,4 @@ int fires_nearest(float x, float z,
                   float max_dist);  // index of the closest active fire, or -1
 bool fires_extinguish(int index,
                       float amount);  // lowers strength; true if it went out
+bool fires_overrun(void);  // one more broke out while all slots were burning

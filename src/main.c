@@ -8,6 +8,7 @@
 #include "car.h"
 #include "fire.h"
 #include "firetruck.h"
+#include "game.h"
 #include "globals.h"
 #include "hud.h"
 #include "hydropump.h"
@@ -65,6 +66,8 @@ int main(void) {
   Truck truck;
   truck_reset(&truck);
 
+  game_reset();
+
   bool lights = true;
   bool snap = true;
   float time = 0.0f;
@@ -86,6 +89,7 @@ int main(void) {
       cars_reset();
       roadblocks_reset();
       water_reset();
+      game_reset();
       snap = true;
     }
 
@@ -100,6 +104,7 @@ int main(void) {
       fires_update(dt, truck.x, truck.z);
       water_update(&truck, in.spray, dt);
       water_refill(&truck, in.refill, dt);
+      game_update(dt);
     }
 
     // --- Camera
@@ -128,9 +133,8 @@ int main(void) {
     firetruck_draw(&truck, time, lights);
     cannon_draw();
     fires_draw(cam.yaw, time);
-    water_draw(time);
+    if (game_state() == GAME_PLAYING) water_draw(time);
     hud_draw(time);
-
     rdpq_detach_show();
   }
 

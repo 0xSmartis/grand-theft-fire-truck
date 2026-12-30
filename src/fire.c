@@ -44,6 +44,7 @@ static int next_steam;
 
 static Fire fires[FIRE_MAX];
 static float spawn_timer;
+static bool overrun;
 
 static T3DVertPacked* vert_buffers;  // FB_COUNT buffers, one per framebuffer
 static T3DMat4FP* world_matrix;
@@ -56,12 +57,16 @@ void fires_reset(void) {
   memset(steam, 0, sizeof steam);
   next_steam = 0;
   spawn_timer = FIRE_FIRST_SPAWN;
+  overrun = false;
 }
 
 static void start_fire(float truck_x, float truck_z) {
   int i = 0;
   while (i < FIRE_MAX && fires[i].active) i++;
-  if (i == FIRE_MAX) return;
+  if (i == FIRE_MAX) {
+    overrun = true;
+    return;
+  }
 
   int pick = -1;
   int found = 0;
@@ -115,6 +120,8 @@ int fires_active_count(void) {
   for (int i = 0; i < FIRE_MAX; i++) n += fires[i].active;
   return n;
 }
+
+bool fires_overrun(void) { return overrun; }
 
 const Fire* fires_get(int index) { return &fires[index]; }
 
