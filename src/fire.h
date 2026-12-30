@@ -1,7 +1,7 @@
 #pragma once
 #include <stdbool.h>
 
-#define FIRE_MAX 8
+#define FIRE_MAX 6
 
 typedef struct {
   float x, y, z;
