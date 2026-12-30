@@ -96,11 +96,11 @@ int main(void) {
     // steps have to fill the whole frame, a leftover would make it jitter
     int steps = (int)fmaxf(1.0f, roundf(elapsed * 60.0f));
     float dt = elapsed / steps;
-    
+
     for (int i = 0; i < steps && game_state() == GAME_PLAYING; i++) {
       truck_step(&truck, in.truck, dt);
       cars_update(dt);
-      cars_collide(&truck, dt);
+      if (cars_collide(&truck, dt)) game_car_crash();
       roadblocks_update(&truck, dt);
       fires_update(dt, truck.x, truck.z);
       water_update(&truck, in.spray, dt);

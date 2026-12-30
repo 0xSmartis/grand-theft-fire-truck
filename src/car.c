@@ -29,6 +29,7 @@
 #define CRASH_STOP 1.0f
 #define CRASH_DRAG 2.0f
 #define CRASH_FRONT 0.7f
+#define RAM_SPEED 4.0f
 
 static struct {
   float x, z;
@@ -176,8 +177,10 @@ static void collide_with_cars(void) {
   }
 }
 
-static void collide_with_truck(Truck* truck, float dt) {
+static bool collide_with_truck(Truck* truck, float dt) {
   Body body = {truck->x, truck->z, truck->yaw, TRUCK_RADIUS, TRUCK_SPACING};
+  bool rammed = false;
+
   for (int i = 0; i < CAR_COUNT; i++) {
     float hit_x, hit_z;
     if (!push_car(&cars[i], body, 1.0f, &hit_x, &hit_z)) continue;
@@ -185,14 +188,17 @@ static void collide_with_truck(Truck* truck, float dt) {
 
     // only slow down when the truck drives towards the car
     float towards = sinf(truck->yaw) * hit_x + cosf(truck->yaw) * hit_z;
+    if (towards * truck->speed > RAM_SPEED) rammed = true;
     if (towards * truck->speed > 0.0f)
       truck->speed -= truck->speed * CRASH_DRAG * dt;
   }
+
+  return rammed;
 }
 
-void cars_collide(Truck* truck, float dt) {
+bool cars_collide(Truck* truck, float dt) {
   collide_with_cars();
-  collide_with_truck(truck, dt);
+  return collide_with_truck(truck, dt);
 }
 
 const Car* cars_get(int index) { return &cars[index]; }

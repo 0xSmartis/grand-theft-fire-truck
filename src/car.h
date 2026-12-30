@@ -19,4 +19,4 @@ void cars_update(float dt);
 void cars_draw(float time);
 
 const Car* cars_get(int index);
-void cars_collide(Truck* truck, float dt);
+bool cars_collide(Truck* truck, float dt);

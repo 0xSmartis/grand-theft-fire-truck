@@ -11,7 +11,6 @@
 
 #define HUD_LEFT 16
 #define HUD_TOP 16
-#define HUD_RIGHT 304
 
 #define WANTED_MAX 6
 #define TIMER_COLON 10
@@ -86,9 +85,15 @@ void hud_draw(float time) {
   rdpq_set_mode_copy(true);
 
   rdpq_sprite_blit(drop, HUD_LEFT, HUD_TOP, NULL);
-
   draw_timer((int)ceilf(game_time_left()), HUD_LEFT + 36, HUD_TOP);
+  draw_number((int)ceilf(water_left()), HUD_LEFT + 38, HUD_TOP + 18);
 
+  draw_row(star, 16, 16, game_stars(), WANTED_MAX, HUD_LEFT, HUD_TOP + 34);
+  // the flames are narrower, so 2 px in to line up with the stars
+  draw_row(flame, 12, 16, fires_active_count(), FIRE_MAX, HUD_LEFT + 2,
+           HUD_TOP + 50);
+
+  // last, because its text changes the drawing mode
   switch (game_state()) {
     case GAME_PLAYING:
       if (water_at_hydrant() && water_left() < WATER_TANK)
@@ -101,15 +106,4 @@ void hud_draw(float time) {
       draw_end("GAME OVER", "TOO MANY FIRES", time);
       break;
   }
-
-  draw_number((int)ceilf(water_left()), HUD_LEFT + 38, HUD_TOP + 18);
-
-  // todo: wanted level
-  draw_row(star, 16, 16, 0, WANTED_MAX, HUD_LEFT, HUD_TOP + 34);
-  // the flames are narrower, so 2 px in to line up with the stars
-  draw_row(flame, 12, 16, fires_active_count(), FIRE_MAX, HUD_LEFT + 2,
-           HUD_TOP + 50);
-
-  if (water_at_hydrant() && water_left() < WATER_TANK)
-    rdpq_sprite_blit(refill, 134, 204, NULL);
 }

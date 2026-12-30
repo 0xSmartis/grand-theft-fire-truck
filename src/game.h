@@ -11,3 +11,6 @@ void game_update(float dt);
 
 GameState game_state(void);
 float game_time_left(void);
+
+void game_car_crash(void);
+int game_stars(void);
