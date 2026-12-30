@@ -41,6 +41,7 @@ $(BUILD_DIR)/src/car.o: $(BUILD_DIR)/waypoints.h
 $(BUILD_DIR)/src/firetruck.o: $(BUILD_DIR)/waypoints.h
 $(BUILD_DIR)/src/roadblock.o: $(BUILD_DIR)/waypoints.h
 $(BUILD_DIR)/src/hydropump.o: $(BUILD_DIR)/waypoints.h
+$(BUILD_DIR)/src/fire.o: $(BUILD_DIR)/waypoints.h
 
 include $(N64_INST)/include/n64.mk
 include $(N64_INST)/include/t3d.mk

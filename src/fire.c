@@ -8,19 +8,16 @@
 
 #include "globals.h"
 #include "mathf.h"
-#include "road.h"
-
-// --- Tuning
+#include "waypoints.h"
 
 #define FIRE_FIRST_SPAWN 3.0f    // seconds until the first fire
 #define FIRE_SPAWN_EVERY 8.0f    // seconds between new fires
 #define FIRE_GROW_TIME 20.0f     // seconds from spark to full size
 #define FIRE_MIN_DISTANCE 20.0f  // never start a fire right next to the truck
 
-// --- Drawing
-
 #define FIRE_TRIS (3 * 4)
 #define FIRE_BATCH 48
+#define FIRE_SPACING 8.0f
 
 #define STEAM_MAX 4
 #define STEAM_TIME 0.5f
@@ -62,60 +59,37 @@ void fires_reset(void) {
 }
 
 static void start_fire(float truck_x, float truck_z) {
-  const int count = sizeof blocks / sizeof blocks[0];
-  const float corner = 5.0f;
-
-  // Find a free slot
   int i = 0;
   while (i < FIRE_MAX && fires[i].active) i++;
   if (i == FIRE_MAX) return;
 
-  for (int tries = 0; tries < 24; tries++) {
-    int b = rand() % count;
+  int pick = -1;
+  int found = 0;
 
-    float x = blocks[b].x * CITY_SCALE;
-    float z = blocks[b].z * CITY_SCALE;
-
-    float w = blocks[b].w * CITY_SCALE;
-    float d = blocks[b].d * CITY_SCALE;
-
-    // Keep a reasonable distance from the curb
-    float pad = randf(2.5f, 3.5f);
-
-    // Coinflip
-    float side = rand() % 2 ? 1.0f : -1.0f;
-
-    if (randf(0, w + d - 2 * corner) < w - corner) {
-      x += randf(-w + corner, w - corner);
-      z += side * (d - pad);
-    } else {
-      x += side * (w - pad);
-      z += randf(-d + corner, d - corner);
-    }
-
-    if (fabsf(x + 5.835f * CITY_SCALE) < 7.5f &&
-        fabsf(z - 1.799f * CITY_SCALE) < 7.5f)
-      continue;
-
-    float dx = x - truck_x;
-    float dz = z - truck_z;
-
+  for (int p = 0; p < FIRE_SPAWN_COUNT; p++) {
+    float dx = fire_spawns[p].x - truck_x;
+    float dz = fire_spawns[p].z - truck_z;
     if (dx * dx + dz * dz < FIRE_MIN_DISTANCE * FIRE_MIN_DISTANCE) continue;
 
     // This town ain't big enough for two fires
-    if (fires_nearest(x, z, 8.0f) >= 0) continue;
+    if (fires_nearest(fire_spawns[p].x, fire_spawns[p].z, FIRE_SPACING) >= 0)
+      continue;
 
-    // We didn't start the fire... we did
-    fires[i] = (Fire){
-        .x = x,
-        .z = z,
-        .y = .1f * CITY_SCALE + 0.2f,
-        .strength = 0.1f,
-        .active = true,
-    };
-
-    return;  // no free spot found this time
+    // the 2nd wins 1 in 2, the 3rd 1 in 3, ... so all are equally likely
+    found++;
+    if (rand() % found == 0) pick = p;
   }
+
+  if (pick < 0) return;
+
+  // We didn't start the fire... we did
+  fires[i] = (Fire){
+      .x = fire_spawns[pick].x,
+      .y = fire_spawns[pick].y,
+      .z = fire_spawns[pick].z,
+      .strength = 0.1f,
+      .active = true,
+  };
 }
 
 void fires_update(float dt, float truck_x, float truck_z) {

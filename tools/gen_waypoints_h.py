@@ -13,6 +13,12 @@ start = next((n.get("translation", [0, 0, 0])
 if start is None:
     sys.exit(f"{sys.argv[1]}: No Starting_Location. Dude, where's my firetruck?")
 
+fires = sorted((n["name"], n.get("translation", [0, 0, 0]))
+               for n in nodes if n.get("name", "").startswith("Fire_Spawnpoint"))
+
+if not fires:
+    sys.exit(f"{sys.argv[1]}: No Fire_Spawnpoints found.")
+
 hydrant = next((n.get("translation", [0, 0, 0])
                 for n in nodes if n.get("name") == "Firehydrant"), None)
 
@@ -59,5 +65,13 @@ with open(sys.argv[2], "w") as out:
 
     for name, (x, _, z), angle in blocks:
         out.write(f"    {{{x:.3f}f * CITY_SCALE, {z:.3f}f * CITY_SCALE, {angle:.4f}f}},  // {name}\n")
+
+    out.write("};\n")
+
+    out.write(f"\n#define FIRE_SPAWN_COUNT {len(fires)}\n\n")
+    out.write("static const struct { float x, y, z; } fire_spawns[FIRE_SPAWN_COUNT] = {\n")
+
+    for name, (x, y, z) in fires:
+        out.write(f"    {{{x:.3f}f * CITY_SCALE, {y:.3f}f * CITY_SCALE, {z:.3f}f * CITY_SCALE}},  // {name}\n")
 
     out.write("};\n")
